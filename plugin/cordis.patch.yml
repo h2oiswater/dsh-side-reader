@@ -3,4 +3,4 @@
 # right-sidebar reader.
 - insert:
     - id: pdf2card
-      name: '@h2oiswater/dsh-side-reader'
+      name: '@apenga/dsh-side-reader'

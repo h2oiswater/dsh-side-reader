@@ -1,4 +1,4 @@
-window.__ModuleLoader__.load({ id: "@h2oiswater/dsh-side-reader", factory: (require) => {var module = { exports: {} }; var exports = module.exports;
+window.__ModuleLoader__.load({ id: "@apenga/dsh-side-reader", factory: (require) => {var module = { exports: {} }; var exports = module.exports;
 "use strict";
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
