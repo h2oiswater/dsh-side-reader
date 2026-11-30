@@ -66,10 +66,36 @@ export interface SidebarRightApi {
   openTabIn(sessionId: string, kind: string): void
 }
 
+export interface ReadingQuote {
+  text: string
+  title: string
+  detail: string
+}
+
 /** The Cordis context a browser plugin's `apply` receives. */
 export interface ClientContext {
   slots: SlotsApi
   sidebarRightTabs: SidebarRightTabsApi
   sidebarRight: SidebarRightApi
+  workspaces: {
+    list: { getSnapshot(): { items: readonly { workspaceId: string; title: string }[] } }
+    create(input: { path: string }): Promise<{ workspaceId: string }>
+  }
+  sessions: {
+    create(options: { workspaceId: string }): Promise<string>
+    retain(id: string, options: { source: 'controllerOperation' }): {
+      binding: { ctx: object }
+      release(): void
+    }
+  }
+  conversation: {
+    input: {
+      for(scope: object): {
+        insertQuote(text: string, summary: { label: string; title: string; detail: string; body: string }): boolean
+        setDraft(text: string): void
+      }
+    }
+  }
+  uiWorkspace: { openSession(id: string): void }
   effect(setup: () => Disposer, label?: string): Disposer
 }

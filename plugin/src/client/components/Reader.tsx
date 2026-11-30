@@ -44,6 +44,8 @@ import {
 } from '../icons.tsx'
 import { CardsPane } from './CardsPane.tsx'
 import { OriginalPane } from './OriginalPane.tsx'
+import { SelectionPopup, type AskSelection } from './SelectionPopup.tsx'
+import { selection as selectionLabels } from '../../../locale/zh.json'
 import {
   GenerationPanel,
   type GenerationControls,
@@ -68,8 +70,9 @@ export interface ChapterJump {
 export interface ReaderProps {
   book: BookDetail
   api: Api
-  /** Injected by the DSH tab body; passed to card review calls. */
+  /** Injected by the DSH tab body; passed to model calls. */
   sessionId?: string
+  onAskSelection?: AskSelection
   onBack: () => void
   generation: ReaderGeneration
   onOpenTasks: () => void
@@ -117,13 +120,14 @@ function initialPosition(book: BookDetail): InitialPosition {
 function hasOwnArrowKeys(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   return target.isContentEditable
-    || target.closest('input, textarea, select, [contenteditable="true"], .p2c-code-pre') !== null
+    || target.closest('input, textarea, select, [contenteditable="true"], .p2c-code-pre, .p2c-selection-popup') !== null
 }
 
 export function Reader({
   book,
   api,
   sessionId,
+  onAskSelection,
   onBack,
   generation,
   onOpenTasks,
@@ -138,6 +142,7 @@ export function Reader({
   const [confirming, setConfirming] = useState(false)
   const [pending, setPending] = useState(false)
   const [localError, setLocalError] = useState<LocalError | null>(null)
+  const readerRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const chapters = book.chapters
@@ -310,6 +315,7 @@ export function Reader({
   return (
     <div
       className="p2c-reader"
+      ref={readerRef}
       role="region"
       aria-label={`《${book.title}》阅读器`}
       onKeyDown={onKeyDown}
@@ -402,7 +408,7 @@ export function Reader({
           <div
             className={`p2c-reader-scroll p2c-scroll${mode === 'original' ? ' is-original' : ''}`}
             ref={scrollRef}
-            tabIndex={-1}
+            tabIndex={mode === 'original' ? 0 : -1}
           >
             <div className="p2c-reader-flow">
               <div className="p2c-reader-content">
@@ -474,6 +480,16 @@ export function Reader({
               </nav>
             </div>
           </div>
+          <SelectionPopup
+            key={`${mode}:${chapterIndex}:${activeCardId ?? ''}`}
+            readerRef={readerRef}
+            scrollRef={scrollRef}
+            api={api}
+            sessionId={sessionId}
+            title={book.title}
+            detail={`${currentChapter.title} · ${mode === 'cards' ? selectionLabels.card : selectionLabels.original}`}
+            onAskSelection={onAskSelection}
+          />
         </>
       )}
     </div>

@@ -18,11 +18,13 @@ import { Bookshelf, type ShelfNotice, type ShelfStatus } from './Bookshelf.tsx'
 import { GenerationTasks } from './GenerationTasks.tsx'
 import { Reader, type ChapterJump, type ReaderGeneration } from './Reader.tsx'
 import { StatsBoard } from './StatsBoard.tsx'
+import type { AskSelection } from './SelectionPopup.tsx'
 
 export interface BookshelfBodyProps {
   api?: Api
   /** Session id injected by the DSH tab body; the host resolves its model. */
   sessionId?: string
+  onAskSelection?: AskSelection
 }
 
 function sortBooks(books: BookSummary[]): BookSummary[] {
@@ -33,7 +35,7 @@ function looksLikePdf(file: File): boolean {
   return file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
 }
 
-export function BookshelfBody({ api, sessionId }: BookshelfBodyProps = {}) {
+export function BookshelfBody({ api, sessionId, onAskSelection }: BookshelfBodyProps = {}) {
   const client = api ?? httpApi
   usePluginStyles()
 
@@ -317,6 +319,7 @@ export function BookshelfBody({ api, sessionId }: BookshelfBodyProps = {}) {
           book={readerBook}
           api={client}
           {...(sessionId === undefined ? {} : { sessionId })}
+          {...(onAskSelection === undefined ? {} : { onAskSelection })}
           generation={readerGeneration}
           jumpRequest={jumpRequest}
           onOpenTasks={openTasks}

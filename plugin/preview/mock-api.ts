@@ -169,6 +169,11 @@ export function createMockApi(mode: MockMode, options: MockOptions = {}): Api {
   )
 
   return {
+    async translateSelection(text, _sessionId, signal) {
+      await delay(300, signal)
+      return `预览译文 · ${text}`
+    },
+
     async listBooks(signal) {
       if (mode === 'loading') return pending(signal)
       await delay(240, signal)

@@ -2,5 +2,18 @@
   "meta": {
     "title": "dsh side reader",
     "description": "在 DeepSeek Harness 会话旁阅读 PDF。导入书架后可自动拆章，在原文与学习卡片之间切换，并查看阅读统计。支持用 AI 生成精读卡和评估复述。PDF 需要有文本层。"
+  },
+  "selection": {
+    "actions": "选中文字",
+    "translate": "翻译",
+    "translating": "正在翻译…",
+    "translationFailed": "翻译失败",
+    "ask": "提问",
+    "askHint": "在 dsh-side-reader 工作区的新会话中引用选中的文字",
+    "opening": "正在打开会话…",
+    "openFailed": "打开会话失败",
+    "quoteLabel": "阅读摘录",
+    "card": "卡片",
+    "original": "原文"
   }
 }

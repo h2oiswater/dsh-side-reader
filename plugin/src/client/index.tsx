@@ -9,8 +9,10 @@
  * `inject` is resolved by the client module loader before `apply` runs, so all
  * three services exist by the time the seats are registered.
  */
-import { meta } from '../../locale/zh.json'
-import type { ClientContext } from './contract.ts'
+import { meta, selection as labels } from '../../locale/zh.json'
+import type { ClientContext, ReadingQuote } from './contract.ts'
+import { prepareReaderWorkspace } from './api.ts'
+import { READER_WORKSPACE_NAME } from '../shared/reader-workspace.ts'
 import { BookshelfBody } from './components/BookshelfBody.tsx'
 import { OpenBookshelfButton } from './components/OpenBookshelfButton.tsx'
 import { ShelfIcon } from './icons.tsx'
@@ -18,9 +20,45 @@ import { ShelfIcon } from './icons.tsx'
 const TAB_ID = 'dsh-pdf2card'
 const TAB_KIND = 'pdf2card'
 
-export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs']
+export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'workspaces', 'conversation', 'uiWorkspace']
+
+async function resolveReaderWorkspace(ctx: ClientContext): Promise<string> {
+  const existing = ctx.workspaces.list.getSnapshot().items.find(item => item.title === READER_WORKSPACE_NAME)
+  if (existing !== undefined) return existing.workspaceId
+
+  const path = await prepareReaderWorkspace()
+  const workspace = await ctx.workspaces.create({ path })
+  return workspace.workspaceId
+}
+
+async function openQuoteSession(ctx: ClientContext, workspaceId: string, quote: ReadingQuote): Promise<void> {
+  const id = await ctx.sessions.create({ workspaceId })
+  const reference = ctx.sessions.retain(id, { source: 'controllerOperation' })
+  try {
+    const input = ctx.conversation.input.for(reference.binding.ctx)
+    const inserted = input.insertQuote(quote.text, {
+      label: labels.quoteLabel,
+      title: quote.title,
+      detail: quote.detail,
+      body: quote.text,
+    })
+    if (!inserted) {
+      const quoted = quote.text.split(/\r?\n/).map(line => `> ${line}`).join('\n')
+      input.setDraft(`${quote.title} · ${quote.detail}\n\n${quoted}\n\n`)
+    }
+    ctx.uiWorkspace.openSession(id)
+  } finally {
+    reference.release()
+  }
+}
 
 export function apply(ctx: ClientContext): void {
+  let resolvingWorkspace: Promise<string> | undefined
+  const getWorkspace = (): Promise<string> => {
+    resolvingWorkspace ??= resolveReaderWorkspace(ctx).finally(() => { resolvingWorkspace = undefined })
+    return resolvingWorkspace
+  }
+
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: TAB_ID,
     kind: TAB_KIND,
@@ -40,9 +78,10 @@ export function apply(ctx: ClientContext): void {
     {
       name: 'sidebar.right.pane.tab',
       key: TAB_ID,
-      // The reader hands this id to POST /generate so the host uses the
-      // chatting Session's model; rendering works without it too.
-      inject: (sessionId: string) => ({ sessionId }),
+      inject: (sessionId: string) => ({
+        sessionId,
+        onAskSelection: async (quote: ReadingQuote) => openQuoteSession(ctx, await getWorkspace(), quote),
+      }),
     },
     BookshelfBody,
   )), 'pdf2card: tab body')

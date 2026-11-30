@@ -907,6 +907,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   --p2c-chapterbar-inset: 14px;
   --p2c-chapterbar-gutter: clamp(14px, 7cqi, 34px);
   --p2c-reader-bottom-space: calc(var(--p2c-chapterbar-height) + var(--p2c-chapterbar-inset) + 12px);
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1279,6 +1280,56 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 
 .p2c-reader-scroll.is-original {
   padding-top: 14px;
+}
+
+.p2c-selection-popup {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(340px, calc(100% - 16px));
+  padding: 4px;
+  border: 1px solid var(--p2c-line-strong);
+  border-radius: var(--p2c-radius);
+  background: var(--p2c-surface);
+  box-shadow: var(--dsw-alias-shadow-medium, 0 4px 16px var(--p2c-line-strong));
+}
+
+.p2c-selection-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.p2c-selection-actions [aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.p2c-selection-result {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-top: 1px solid var(--p2c-line);
+  color: var(--p2c-ink);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.p2c-selection-result:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.p2c-selection-result[role="alert"] {
+  color: var(--p2c-danger);
 }
 
 /* ----------------------------------------------------------------- cards */

@@ -31,9 +31,19 @@ var meta = {
   title: "dsh side reader",
   description: "\u5728 DeepSeek Harness \u4F1A\u8BDD\u65C1\u9605\u8BFB PDF\u3002\u5BFC\u5165\u4E66\u67B6\u540E\u53EF\u81EA\u52A8\u62C6\u7AE0\uFF0C\u5728\u539F\u6587\u4E0E\u5B66\u4E60\u5361\u7247\u4E4B\u95F4\u5207\u6362\uFF0C\u5E76\u67E5\u770B\u9605\u8BFB\u7EDF\u8BA1\u3002\u652F\u6301\u7528 AI \u751F\u6210\u7CBE\u8BFB\u5361\u548C\u8BC4\u4F30\u590D\u8FF0\u3002PDF \u9700\u8981\u6709\u6587\u672C\u5C42\u3002"
 };
-
-// src/client/components/BookshelfBody.tsx
-var import_react11 = require("react");
+var selection = {
+  actions: "\u9009\u4E2D\u6587\u5B57",
+  translate: "\u7FFB\u8BD1",
+  translating: "\u6B63\u5728\u7FFB\u8BD1\u2026",
+  translationFailed: "\u7FFB\u8BD1\u5931\u8D25",
+  ask: "\u63D0\u95EE",
+  askHint: "\u5728 dsh-side-reader \u5DE5\u4F5C\u533A\u7684\u65B0\u4F1A\u8BDD\u4E2D\u5F15\u7528\u9009\u4E2D\u7684\u6587\u5B57",
+  opening: "\u6B63\u5728\u6253\u5F00\u4F1A\u8BDD\u2026",
+  openFailed: "\u6253\u5F00\u4F1A\u8BDD\u5931\u8D25",
+  quoteLabel: "\u9605\u8BFB\u6458\u5F55",
+  card: "\u5361\u7247",
+  original: "\u539F\u6587"
+};
 
 // src/client/api.ts
 var API_ROOT = "api/pdf2card/";
@@ -167,6 +177,21 @@ async function evaluateNote(request, signal) {
   });
   return readJson(response);
 }
+async function prepareReaderWorkspace() {
+  const response = await fetch(endpoint("reader-workspace"), { method: "POST" });
+  const { path } = await readJson(response);
+  return path;
+}
+async function translateSelection(text, sessionId, signal) {
+  const response = await fetch(endpoint("translate"), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text, sessionId }),
+    signal
+  });
+  const payload = await readJson(response);
+  return payload.translation;
+}
 var STATS_OUTDATED_MESSAGE = "\u5BBF\u4E3B\u8FD8\u6CA1\u52A0\u8F7D\u5B66\u4E60\u7EDF\u8BA1\uFF0C\u8BF7\u91CD\u542F DeepSeek Harness \u540E\u518D\u8BD5\u3002";
 function statsOutdatedHost() {
   return new Pdf2cardApiError(STATS_OUTDATED_MESSAGE, "host-outdated", 404);
@@ -202,6 +227,7 @@ var httpApi = {
   getNotes,
   appendNote,
   evaluateNote,
+  translateSelection,
   getStats,
   addStats
 };
@@ -212,6 +238,12 @@ function errorMessage(error) {
   if (error instanceof Error && error.message.trim() !== "") return error.message;
   return "\u53D1\u751F\u672A\u77E5\u9519\u8BEF";
 }
+
+// src/shared/reader-workspace.ts
+var READER_WORKSPACE_NAME = "dsh-side-reader";
+
+// src/client/components/BookshelfBody.tsx
+var import_react12 = require("react");
 
 // src/client/progress.ts
 var PROGRESS_STORAGE_KEY = "pdf2card.progress.v1";
@@ -1185,6 +1217,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   --p2c-chapterbar-inset: 14px;
   --p2c-chapterbar-gutter: clamp(14px, 7cqi, 34px);
   --p2c-reader-bottom-space: calc(var(--p2c-chapterbar-height) + var(--p2c-chapterbar-inset) + 12px);
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1557,6 +1590,56 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 
 .p2c-reader-scroll.is-original {
   padding-top: 14px;
+}
+
+.p2c-selection-popup {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(340px, calc(100% - 16px));
+  padding: 4px;
+  border: 1px solid var(--p2c-line-strong);
+  border-radius: var(--p2c-radius);
+  background: var(--p2c-surface);
+  box-shadow: var(--dsw-alias-shadow-medium, 0 4px 16px var(--p2c-line-strong));
+}
+
+.p2c-selection-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.p2c-selection-actions [aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.p2c-selection-result {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-top: 1px solid var(--p2c-line);
+  color: var(--p2c-ink);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.p2c-selection-result:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.p2c-selection-result[role="alert"] {
+  color: var(--p2c-danger);
 }
 
 /* ----------------------------------------------------------------- cards */
@@ -5185,7 +5268,7 @@ function GenerationTasks({
 }
 
 // src/client/components/Reader.tsx
-var import_react9 = require("react");
+var import_react10 = require("react");
 
 // src/client/components/UnderstandingSection.tsx
 var import_react7 = require("react");
@@ -5950,8 +6033,193 @@ function OriginalPane({
   ] });
 }
 
-// src/client/components/Reader.tsx
+// src/client/components/SelectionPopup.tsx
+var import_react9 = require("react");
 var import_jsx_runtime9 = require("react/jsx-runtime");
+var READING_TEXT = ".p2c-paper-card, .p2c-original";
+var CONTROL = "button, input, textarea, select, [contenteditable]";
+function readingSurface(node) {
+  const element = node instanceof Element ? node : node.parentElement;
+  return element?.closest(CONTROL) ? null : element?.closest(READING_TEXT) ?? null;
+}
+function SelectionPopup({ readerRef, scrollRef, api, sessionId, title, detail, onAskSelection }) {
+  const popupRef = (0, import_react9.useRef)(null);
+  const request = (0, import_react9.useRef)(null);
+  const selected = (0, import_react9.useRef)(null);
+  const [excerpt, setExcerpt] = (0, import_react9.useState)(null);
+  const [result, setResult] = (0, import_react9.useState)(null);
+  const changeSelection = (next) => {
+    if (selected.current === next) return;
+    selected.current = next;
+    request.current?.abort();
+    request.current = null;
+    setExcerpt(next);
+    setResult(null);
+  };
+  (0, import_react9.useEffect)(() => {
+    const scroll = scrollRef.current;
+    if (scroll === null) return;
+    const doc = scroll.ownerDocument;
+    let frame = 0;
+    let dragging = false;
+    const readSelection = () => {
+      const selection2 = doc.getSelection();
+      if (selection2?.anchorNode && popupRef.current?.contains(selection2.anchorNode)) return;
+      if (!selection2 || selection2.isCollapsed || selection2.rangeCount === 0) {
+        if (!popupRef.current?.contains(doc.activeElement)) changeSelection(null);
+        return;
+      }
+      const range = selection2.getRangeAt(0);
+      const surface = readingSurface(range.startContainer);
+      if (surface === null || !scroll.contains(surface) || readingSurface(range.endContainer) !== surface) {
+        changeSelection(null);
+        return;
+      }
+      const text = selection2.toString().trim();
+      if (text === "") {
+        changeSelection(null);
+        return;
+      }
+      const previous = selected.current;
+      if (previous?.text === text && previous.range.compareBoundaryPoints(Range.START_TO_START, range) === 0 && previous.range.compareBoundaryPoints(Range.END_TO_END, range) === 0) return;
+      changeSelection({ text, range: range.cloneRange() });
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      if (!dragging) frame = requestAnimationFrame(readSelection);
+    };
+    const pointerDown = (event) => {
+      if (!(event.target instanceof Node) || popupRef.current?.contains(event.target)) return;
+      dragging = event.pointerType === "mouse" && event.button === 0 && scroll.contains(event.target);
+      if (!event.shiftKey) changeSelection(null);
+    };
+    const pointerEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      schedule();
+    };
+    const keyDown = (event) => {
+      if (selected.current === null) return;
+      if (event.key === "Tab" && !event.shiftKey && scroll.contains(doc.activeElement) && popupRef.current?.style.visibility === "visible") {
+        event.preventDefault();
+        popupRef.current.querySelector("button")?.focus({ preventScroll: true });
+        return;
+      }
+      if (event.key !== "Escape") return;
+      cancelAnimationFrame(frame);
+      if (popupRef.current?.contains(doc.activeElement)) scroll.focus({ preventScroll: true });
+      changeSelection(null);
+    };
+    doc.addEventListener("selectionchange", schedule);
+    doc.addEventListener("pointerdown", pointerDown, true);
+    doc.addEventListener("pointerup", pointerEnd, true);
+    doc.addEventListener("pointercancel", pointerEnd, true);
+    doc.addEventListener("keydown", keyDown, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      request.current?.abort();
+      doc.removeEventListener("selectionchange", schedule);
+      doc.removeEventListener("pointerdown", pointerDown, true);
+      doc.removeEventListener("pointerup", pointerEnd, true);
+      doc.removeEventListener("pointercancel", pointerEnd, true);
+      doc.removeEventListener("keydown", keyDown, true);
+    };
+  }, [scrollRef]);
+  (0, import_react9.useLayoutEffect)(() => {
+    const reader = readerRef.current;
+    const scroll = scrollRef.current;
+    const popup = popupRef.current;
+    if (reader === null || scroll === null || popup === null || excerpt === null) return;
+    const chapterbar = scroll.querySelector(".p2c-chapterbar");
+    const position = () => {
+      const viewport = scroll.getBoundingClientRect();
+      const bottom = Math.min(viewport.bottom, chapterbar?.getBoundingClientRect().top ?? viewport.bottom);
+      const origin = reader.getBoundingClientRect();
+      const rect = Array.from(excerpt.range.getClientRects()).reverse().find((rect2) => rect2.width > 0 && rect2.bottom > viewport.top && rect2.top < bottom && rect2.right > viewport.left && rect2.left < viewport.right);
+      popup.style.visibility = rect === void 0 ? "hidden" : "visible";
+      if (rect === void 0) return;
+      const gap = 6;
+      popup.style.maxHeight = `${Math.min(280, Math.max(0, bottom - viewport.top - 2 * gap))}px`;
+      const x = (rect.left + rect.right - popup.offsetWidth) / 2;
+      const below = rect.bottom + gap;
+      const above = rect.top - gap - popup.offsetHeight;
+      const y = below + popup.offsetHeight <= bottom - gap ? below : above;
+      popup.style.left = `${Math.max(viewport.left + gap, Math.min(x, viewport.right - popup.offsetWidth - gap)) - origin.left}px`;
+      popup.style.top = `${Math.max(viewport.top + gap, Math.min(y, bottom - popup.offsetHeight - gap)) - origin.top}px`;
+    };
+    position();
+    scroll.addEventListener("scroll", position, { passive: true });
+    const resize = new ResizeObserver(position);
+    resize.observe(reader);
+    resize.observe(scroll);
+    resize.observe(popup);
+    return () => {
+      scroll.removeEventListener("scroll", position);
+      resize.disconnect();
+    };
+  }, [excerpt, readerRef, scrollRef]);
+  if (excerpt === null) return null;
+  const busy = result?.kind === "translating" || result?.kind === "opening";
+  const statusText = result?.kind === "translating" ? selection.translating : result?.kind === "opening" ? selection.opening : result?.kind === "translation" ? result.text : void 0;
+  const run = async (action) => {
+    if (request.current !== null) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setResult({ kind: action === "translate" ? "translating" : "opening" });
+    try {
+      if (action === "translate") {
+        const translation = await api.translateSelection(excerpt.text, sessionId, controller.signal);
+        if (!controller.signal.aborted) setResult({ kind: "translation", text: translation });
+      } else if (onAskSelection !== void 0) {
+        await onAskSelection({ text: excerpt.text, title, detail });
+        if (!controller.signal.aborted) changeSelection(null);
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        const label = action === "translate" ? selection.translationFailed : selection.openFailed;
+        setResult({ kind: "error", text: `${label}\uFF1A${errorMessage(error)}` });
+      }
+    } finally {
+      if (request.current === controller) request.current = null;
+    }
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-selection-popup", ref: popupRef, role: "group", "aria-label": selection.actions, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-selection-actions", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        "button",
+        {
+          type: "button",
+          className: "p2c-btn",
+          "aria-disabled": busy || result?.kind === "translation",
+          onMouseDown: (event) => event.preventDefault(),
+          onClick: () => {
+            if (result?.kind !== "translation") void run("translate");
+          },
+          children: selection.translate
+        }
+      ),
+      onAskSelection !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        "button",
+        {
+          type: "button",
+          className: "p2c-btn",
+          "aria-disabled": busy,
+          title: selection.askHint,
+          onMouseDown: (event) => event.preventDefault(),
+          onClick: () => {
+            void run("ask");
+          },
+          children: selection.ask
+        }
+      )
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "p2c-selection-result", role: "status", children: statusText }),
+    result?.kind === "error" && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "p2c-selection-result", role: "alert", children: result.text })
+  ] });
+}
+
+// src/client/components/Reader.tsx
+var import_jsx_runtime10 = require("react/jsx-runtime");
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
@@ -5968,27 +6236,29 @@ function initialPosition(book) {
 }
 function hasOwnArrowKeys(target) {
   if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"], .p2c-code-pre') !== null;
+  return target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"], .p2c-code-pre, .p2c-selection-popup') !== null;
 }
 function Reader({
   book,
   api,
   sessionId,
+  onAskSelection,
   onBack,
   generation,
   onOpenTasks,
   jumpRequest = null,
   onCardViewed
 }) {
-  const [initial] = (0, import_react9.useState)(() => initialPosition(book));
-  const [chapterIndex, setChapterIndex] = (0, import_react9.useState)(initial.chapterIndex);
-  const [cardIndex, setCardIndex] = (0, import_react9.useState)(initial.cardIndex);
-  const [mode, setMode] = (0, import_react9.useState)(initial.mode);
-  const [scrollPage, setScrollPage] = (0, import_react9.useState)(null);
-  const [confirming, setConfirming] = (0, import_react9.useState)(false);
-  const [pending, setPending] = (0, import_react9.useState)(false);
-  const [localError, setLocalError] = (0, import_react9.useState)(null);
-  const scrollRef = (0, import_react9.useRef)(null);
+  const [initial] = (0, import_react10.useState)(() => initialPosition(book));
+  const [chapterIndex, setChapterIndex] = (0, import_react10.useState)(initial.chapterIndex);
+  const [cardIndex, setCardIndex] = (0, import_react10.useState)(initial.cardIndex);
+  const [mode, setMode] = (0, import_react10.useState)(initial.mode);
+  const [scrollPage, setScrollPage] = (0, import_react10.useState)(null);
+  const [confirming, setConfirming] = (0, import_react10.useState)(false);
+  const [pending, setPending] = (0, import_react10.useState)(false);
+  const [localError, setLocalError] = (0, import_react10.useState)(null);
+  const readerRef = (0, import_react10.useRef)(null);
+  const scrollRef = (0, import_react10.useRef)(null);
   const chapters = book.chapters;
   const currentChapter = chapters[chapterIndex] ?? chapters[0];
   const cardCount = currentChapter?.cards.length ?? 0;
@@ -5996,18 +6266,18 @@ function Reader({
   const currentCard = currentChapter?.cards[activeCardIndex];
   const navigateCards = mode === "cards" && cardCount > 0;
   const runningCount = generation.jobs.filter((job) => job.status === "running").length;
-  const currentJob = (0, import_react9.useMemo)(() => generation.jobs.find((job) => job.bookId === book.id && job.chapterIndex === chapterIndex), [generation.jobs, book.id, chapterIndex]);
+  const currentJob = (0, import_react10.useMemo)(() => generation.jobs.find((job) => job.bookId === book.id && job.chapterIndex === chapterIndex), [generation.jobs, book.id, chapterIndex]);
   const visibleJob = currentJob !== void 0 && !generation.dismissed.has(currentJob.id) ? currentJob : null;
-  (0, import_react9.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     if (currentChapter === void 0) return;
     saveReadingProgress(book.id, { chapterIndex, cardIndex, mode });
   }, [book.id, chapterIndex, cardIndex, mode, currentChapter]);
-  (0, import_react9.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     setConfirming(false);
     setPending(false);
     setLocalError(null);
   }, [chapterIndex]);
-  (0, import_react9.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     if (jumpRequest === null) return;
     setChapterIndex(clamp(jumpRequest.chapterIndex, 0, Math.max(0, chapters.length - 1)));
     setCardIndex(0);
@@ -6015,18 +6285,18 @@ function Reader({
     setScrollPage(null);
     scrollRef.current?.scrollTo({ top: 0 });
   }, [jumpRequest, chapters.length]);
-  (0, import_react9.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     const count = currentChapter?.cards.length ?? 0;
     if (count > 0 && cardIndex > count - 1) setCardIndex(count - 1);
   }, [currentChapter, cardIndex]);
-  const cardViewedRef = (0, import_react9.useRef)(onCardViewed);
+  const cardViewedRef = (0, import_react10.useRef)(onCardViewed);
   cardViewedRef.current = onCardViewed;
   const activeCardId = currentCard?.id ?? null;
-  (0, import_react9.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     if (mode !== "cards" || activeCardId === null) return;
     cardViewedRef.current?.(chapterIndex, activeCardId);
   }, [mode, chapterIndex, activeCardId]);
-  const goToChapter = (0, import_react9.useCallback)((next) => {
+  const goToChapter = (0, import_react10.useCallback)((next) => {
     if (chapters.length === 0) return;
     setChapterIndex(clamp(next, 0, chapters.length - 1));
     setCardIndex(0);
@@ -6038,28 +6308,28 @@ function Reader({
     setCardIndex(next);
     scrollRef.current?.scrollTo({ top: 0 });
   };
-  const showOriginal = (0, import_react9.useCallback)((page) => {
+  const showOriginal = (0, import_react10.useCallback)((page) => {
     setMode("original");
     setScrollPage(page);
   }, []);
-  const showCards = (0, import_react9.useCallback)(() => {
+  const showCards = (0, import_react10.useCallback)(() => {
     setMode("cards");
     setScrollPage(null);
     scrollRef.current?.scrollTo({ top: 0 });
   }, []);
-  const switchMode = (0, import_react9.useCallback)((next) => {
+  const switchMode = (0, import_react10.useCallback)((next) => {
     if (next === mode) return;
     if (next === "original") showOriginal(currentCard?.page ?? null);
     else showCards();
   }, [mode, currentCard, showOriginal, showCards]);
-  const onScrolled = (0, import_react9.useCallback)(() => {
+  const onScrolled = (0, import_react10.useCallback)(() => {
     setScrollPage(null);
   }, []);
-  const beginGeneration = (0, import_react9.useCallback)(() => {
+  const beginGeneration = (0, import_react10.useCallback)(() => {
     setLocalError(null);
     setConfirming(true);
   }, []);
-  const startGeneration2 = (0, import_react9.useCallback)(async () => {
+  const startGeneration2 = (0, import_react10.useCallback)(async () => {
     const targetChapter = chapterIndex;
     setConfirming(false);
     setPending(true);
@@ -6072,7 +6342,7 @@ function Reader({
       setPending(false);
     }
   }, [chapterIndex, generation.start]);
-  const cancelGeneration2 = (0, import_react9.useCallback)(async () => {
+  const cancelGeneration2 = (0, import_react10.useCallback)(async () => {
     if (visibleJob === null) return;
     try {
       await generation.cancel(visibleJob.id);
@@ -6080,11 +6350,11 @@ function Reader({
       setLocalError({ chapterIndex, message: errorMessage(error) });
     }
   }, [chapterIndex, generation.cancel, visibleJob]);
-  const dismissGeneration = (0, import_react9.useCallback)(() => {
+  const dismissGeneration = (0, import_react10.useCallback)(() => {
     if (visibleJob !== null) generation.dismiss(visibleJob.id);
     setLocalError(null);
   }, [generation.dismiss, visibleJob]);
-  const retryGeneration = (0, import_react9.useCallback)(() => {
+  const retryGeneration = (0, import_react10.useCallback)(() => {
     setLocalError(null);
     void startGeneration2();
   }, [startGeneration2]);
@@ -6127,26 +6397,27 @@ function Reader({
   };
   const lowConfidence = book.detection.confidence === "low";
   const warnings = book.detection.warnings ?? [];
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
     "div",
     {
       className: "p2c-reader",
+      ref: readerRef,
       role: "region",
       "aria-label": `\u300A${book.title}\u300B\u9605\u8BFB\u5668`,
       onKeyDown,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("header", { className: "p2c-reader-toolbar", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "p2c-icon-btn", onClick: onBack, "aria-label": "\u8FD4\u56DE\u4E66\u67B6", title: "\u8FD4\u56DE\u4E66\u67B6", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(BackIcon, { size: 16 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-reader-heading", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-reader-title", title: book.title, children: book.title }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "p2c-reader-subtitle", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("header", { className: "p2c-reader-toolbar", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "p2c-icon-btn", onClick: onBack, "aria-label": "\u8FD4\u56DE\u4E66\u67B6", title: "\u8FD4\u56DE\u4E66\u67B6", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(BackIcon, { size: 16 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-reader-heading", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-reader-title", title: book.title, children: book.title }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "p2c-reader-subtitle", children: [
               book.chapterCount,
               " \u7AE0 \xB7 ",
               book.cardCount,
               " \u5F20\u5361"
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
             "button",
             {
               type: "button",
@@ -6155,60 +6426,60 @@ function Reader({
               "aria-label": runningCount > 0 ? `\u751F\u6210\u4EFB\u52A1\uFF0C${runningCount} \u4E2A\u8FDB\u884C\u4E2D` : "\u751F\u6210\u4EFB\u52A1",
               title: "\u751F\u6210\u4EFB\u52A1",
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(TaskIcon, { size: 15 }),
-                runningCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-task-badge", children: runningCount })
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(TaskIcon, { size: 15 }),
+                runningCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-task-badge", children: runningCount })
               ]
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-segment", role: "group", "aria-label": "\u9605\u8BFB\u6A21\u5F0F", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-segment", role: "group", "aria-label": "\u9605\u8BFB\u6A21\u5F0F", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
               "button",
               {
                 type: "button",
                 "aria-pressed": mode === "cards",
                 onClick: () => switchMode("cards"),
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(CardIcon, { size: 12 }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u5361\u7247" })
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(CardIcon, { size: 12 }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u5361\u7247" })
                 ]
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
               "button",
               {
                 type: "button",
                 "aria-pressed": mode === "original",
                 onClick: () => switchMode("original"),
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(TextIcon, { size: 12 }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u539F\u6587" })
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(TextIcon, { size: 12 }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u539F\u6587" })
                 ]
               }
             )
           ] })
         ] }),
-        currentChapter === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-error-panel", role: "status", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-error-icon", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(AlertIcon, { size: 18 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("h3", { className: "p2c-error-title", children: "\u8FD9\u672C\u4E66\u8FD8\u6CA1\u6709\u53EF\u9605\u8BFB\u7684\u7AE0\u8282" }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { className: "p2c-error-detail", children: "\u89E3\u6790\u7ED3\u679C\u4E3A\u7A7A\uFF0C\u53EF\u4EE5\u5148\u8FD4\u56DE\u4E66\u67B6\uFF0C\u5220\u9664\u540E\u91CD\u65B0\u5BFC\u5165\u3002" }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "p2c-btn p2c-btn-primary", onClick: onBack, children: "\u8FD4\u56DE\u4E66\u67B6" })
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-          runningCount > 0 && visibleJob?.status !== "running" && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "p2c-reader-taskline", onClick: onOpenTasks, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-spinner", "aria-hidden": "true" }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "p2c-reader-taskline-text", children: [
+        currentChapter === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-error-panel", role: "status", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-error-icon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(AlertIcon, { size: 18 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h3", { className: "p2c-error-title", children: "\u8FD9\u672C\u4E66\u8FD8\u6CA1\u6709\u53EF\u9605\u8BFB\u7684\u7AE0\u8282" }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { className: "p2c-error-detail", children: "\u89E3\u6790\u7ED3\u679C\u4E3A\u7A7A\uFF0C\u53EF\u4EE5\u5148\u8FD4\u56DE\u4E66\u67B6\uFF0C\u5220\u9664\u540E\u91CD\u65B0\u5BFC\u5165\u3002" }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "p2c-btn p2c-btn-primary", onClick: onBack, children: "\u8FD4\u56DE\u4E66\u67B6" })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+          runningCount > 0 && visibleJob?.status !== "running" && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", className: "p2c-reader-taskline", onClick: onOpenTasks, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-spinner", "aria-hidden": "true" }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "p2c-reader-taskline-text", children: [
               "\u540E\u53F0\u8FD8\u6709 ",
               runningCount,
               " \u4E2A\u751F\u6210\u4EFB\u52A1\u5728\u8FD0\u884C"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-reader-taskline-link", children: "\u67E5\u770B" })
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-reader-taskline-link", children: "\u67E5\u770B" })
           ] }),
-          lowConfidence && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-reader-note", role: "note", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(AlertIcon, { size: 13 }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "p2c-reader-note-text", children: [
+          lowConfidence && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-reader-note", role: "note", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(AlertIcon, { size: 13 }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "p2c-reader-note-text", children: [
               mode === "cards" ? "\u81EA\u52A8\u62C6\u7AE0\u7F6E\u4FE1\u5EA6\u8F83\u4F4E\uFF0C\u53EF\u5148\u8BFB\u539F\u6587\u3002" : "\u81EA\u52A8\u62C6\u7AE0\u7F6E\u4FE1\u5EA6\u8F83\u4F4E\uFF0C\u7AE0\u8282\u8FB9\u754C\u53EF\u80FD\u4E0D\u51C6\u786E\uFF0C\u53EF\u5BF9\u7167\u9875\u7801\u68C0\u67E5\u3002",
-              warnings.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-reader-note-warnings", children: warnings.join(" \xB7 ") })
+              warnings.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-reader-note-warnings", children: warnings.join(" \xB7 ") })
             ] }),
-            mode === "cards" && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            mode === "cards" && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
               "button",
               {
                 type: "button",
@@ -6221,15 +6492,15 @@ function Reader({
               }
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-reader-announcement", role: "status", children: navigateCards ? `\u7B2C ${activeCardIndex + 1} \u5F20\uFF0C\u5171 ${cardCount} \u5F20` : "" }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-reader-announcement", role: "status", children: navigateCards ? `\u7B2C ${activeCardIndex + 1} \u5F20\uFF0C\u5171 ${cardCount} \u5F20` : "" }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
             "div",
             {
               className: `p2c-reader-scroll p2c-scroll${mode === "original" ? " is-original" : ""}`,
               ref: scrollRef,
-              tabIndex: -1,
-              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-reader-flow", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "p2c-reader-content", children: mode === "cards" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+              tabIndex: mode === "original" ? 0 : -1,
+              children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-reader-flow", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "p2c-reader-content", children: mode === "cards" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                   CardsPane,
                   {
                     chapter: currentChapter,
@@ -6241,7 +6512,7 @@ function Reader({
                     onShowOriginal: showOriginal,
                     generation: generationControls
                   }
-                ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                   OriginalPane,
                   {
                     chapter: currentChapter,
@@ -6252,8 +6523,8 @@ function Reader({
                     onBackToCards: showCards
                   }
                 ) }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("nav", { className: "p2c-chapterbar", "aria-label": "\u9605\u8BFB\u5BFC\u822A", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("nav", { className: "p2c-chapterbar", "aria-label": "\u9605\u8BFB\u5BFC\u822A", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
                     "button",
                     {
                       type: "button",
@@ -6263,15 +6534,15 @@ function Reader({
                       "aria-label": navigateCards ? "\u4E0A\u4E00\u5F20\u5361\u7247" : "\u4E0A\u4E00\u7AE0",
                       title: navigateCards ? "\u4E0A\u4E00\u5F20\u5361\u7247" : "\u4E0A\u4E00\u7AE0",
                       children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ChevronLeftIcon, { size: 15 }),
-                        navigateCards && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u4E0A\u4E00\u5F20" })
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ChevronLeftIcon, { size: 15 }),
+                        navigateCards && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u4E0A\u4E00\u5F20" })
                       ]
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-select-wrap", title: currentChapter.title, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-chapter-caption", "aria-hidden": "true", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-chapter-name", children: currentChapter.title }),
-                      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "p2c-chapter-position", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-select-wrap", title: currentChapter.title, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-chapter-caption", "aria-hidden": "true", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-chapter-name", children: currentChapter.title }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "p2c-chapter-position", children: [
                         "\u7B2C ",
                         currentChapter.index,
                         "/",
@@ -6279,19 +6550,19 @@ function Reader({
                         " \u7AE0"
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                       "select",
                       {
                         className: "p2c-chapter-select",
                         value: chapterIndex,
                         onChange: (event) => goToChapter(Number(event.currentTarget.value)),
                         "aria-label": "\u9009\u62E9\u7AE0\u8282",
-                        children: chapters.map((chapter, index) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: index, children: chapterLabel(chapter, chapters.length) }, `${chapter.index}-${chapter.title}`))
+                        children: chapters.map((chapter, index) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: index, children: chapterLabel(chapter, chapters.length) }, `${chapter.index}-${chapter.title}`))
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ChevronDownIcon, { size: 13 })
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ChevronDownIcon, { size: 13 })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
                     "button",
                     {
                       type: "button",
@@ -6301,14 +6572,27 @@ function Reader({
                       "aria-label": navigateCards ? "\u4E0B\u4E00\u5F20\u5361\u7247" : "\u4E0B\u4E00\u7AE0",
                       title: navigateCards ? "\u4E0B\u4E00\u5F20\u5361\u7247" : "\u4E0B\u4E00\u7AE0",
                       children: [
-                        navigateCards && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u4E0B\u4E00\u5F20" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ChevronRightIcon, { size: 15 })
+                        navigateCards && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u4E0B\u4E00\u5F20" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ChevronRightIcon, { size: 15 })
                       ]
                     }
                   )
                 ] })
               ] })
             }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            SelectionPopup,
+            {
+              readerRef,
+              scrollRef,
+              api,
+              sessionId,
+              title: book.title,
+              detail: `${currentChapter.title} \xB7 ${mode === "cards" ? selection.card : selection.original}`,
+              onAskSelection
+            },
+            `${mode}:${chapterIndex}:${activeCardId ?? ""}`
           )
         ] })
       ]
@@ -6317,8 +6601,8 @@ function Reader({
 }
 
 // src/client/components/StatsBoard.tsx
-var import_react10 = require("react");
-var import_jsx_runtime10 = require("react/jsx-runtime");
+var import_react11 = require("react");
+var import_jsx_runtime11 = require("react/jsx-runtime");
 var STATS_COLLAPSED_KEY = "pdf2card.stats.collapsed.v1";
 var EMPTY_COPY = "\u8FD1 30 \u5929\u8FD8\u6CA1\u6709\u9605\u8BFB\u8BB0\u5F55\u3002\u6253\u5F00\u4E00\u672C\u4E66\u8BFB\u4E0A\u51E0\u5206\u949F\uFF0C\u8FD9\u91CC\u5C31\u4F1A\u51FA\u73B0\u3002";
 var LEVEL_SWATCHES = [0, 1, 2, 3, HEAT_LEVELS];
@@ -6359,9 +6643,9 @@ function summaryOf(stats) {
   return parts.join(" \xB7 ");
 }
 function Tile({ label, value }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("li", { className: "p2c-stats-tile", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-stats-tile-label", children: label }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-stats-tile-value", children: value })
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("li", { className: "p2c-stats-tile", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "p2c-stats-tile-label", children: label }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "p2c-stats-tile-value", children: value })
   ] });
 }
 function Heatmap({ stats }) {
@@ -6369,10 +6653,10 @@ function Heatmap({ stats }) {
   const columns = grid.columns.length;
   if (columns === 0) return null;
   const style = { "--p2c-heat-cols": columns };
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-heat", style, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-heat-body", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "p2c-heat-weekdays", "aria-hidden": "true", children: grid.weekdayLabels.map((label, index) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: label }, index)) }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "p2c-heat", style, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "p2c-heat-body", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "p2c-heat-weekdays", "aria-hidden": "true", children: grid.weekdayLabels.map((label, index) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: label }, index)) }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
         "div",
         {
           className: "p2c-heat-grid",
@@ -6383,7 +6667,7 @@ function Heatmap({ stats }) {
             if (cell === void 0) return null;
             const label = cellLabel(cell);
             if (label === null) {
-              return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                 "span",
                 {
                   className: "p2c-heat-cell is-out",
@@ -6392,7 +6676,7 @@ function Heatmap({ stats }) {
                 `${columnIndex}-${row}`
               );
             }
-            return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               "span",
               {
                 className: `p2c-heat-cell is-${cell.level}${cell.isToday ? " is-today" : ""}`,
@@ -6405,40 +6689,40 @@ function Heatmap({ stats }) {
         }
       )
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-heat-legend", "aria-hidden": "true", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u5C11" }),
-      LEVEL_SWATCHES.map((level) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: `p2c-heat-swatch is-${level}` }, level)),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u591A" })
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "p2c-heat-legend", "aria-hidden": "true", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "\u5C11" }),
+      LEVEL_SWATCHES.map((level) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: `p2c-heat-swatch is-${level}` }, level)),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "\u591A" })
     ] })
   ] });
 }
 function Totals({ stats }) {
   const totals = stats.totals;
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("p", { className: "p2c-stats-totals", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("p", { className: "p2c-stats-totals", children: [
     "\u8FD1 30 \u5929 ",
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: formatStatsDuration(totals.readingSeconds) }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: formatStatsDuration(totals.readingSeconds) }),
     " \xB7 ",
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: totals.cards }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: totals.cards }),
     " \u5F20\u5361",
     " \xB7 ",
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: totals.books }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: totals.books }),
     " \u672C\u4E66",
     " \xB7 ",
     "\u6D3B\u8DC3 ",
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: totals.activeDays }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: totals.activeDays }),
     " \u5929",
-    stats.streak > 0 && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+    stats.streak > 0 && /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
       " \xB7 \u8FDE\u7EED ",
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: stats.streak }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: stats.streak }),
       " \u5929"
     ] })
   ] });
 }
 function StatsBoard({ stats, loading, error, onRefresh, refreshing = false }) {
-  const [collapsed, setCollapsed] = (0, import_react10.useState)(readCollapsed);
+  const [collapsed, setCollapsed] = (0, import_react11.useState)(readCollapsed);
   const empty = stats !== null && stats.totals.activeDays === 0;
   const showEmpty = stats === null ? !loading && error === null : empty;
-  const toggle = (0, import_react10.useCallback)(() => {
+  const toggle = (0, import_react11.useCallback)(() => {
     setCollapsed((current) => {
       const next = !current;
       writeCollapsed(next);
@@ -6446,14 +6730,14 @@ function StatsBoard({ stats, loading, error, onRefresh, refreshing = false }) {
     });
   }, []);
   const summary = collapsed ? stats !== null ? summaryOf(stats) : loading ? "\u7EDF\u8BA1\u8BFB\u53D6\u4E2D\u2026" : showEmpty ? "\u8FD1 30 \u5929\u8FD8\u6CA1\u6709\u9605\u8BFB\u8BB0\u5F55" : null : null;
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
     "section",
     {
       className: `p2c-stats${collapsed ? " is-collapsed" : ""}`,
       "aria-labelledby": "p2c-stats-title",
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("header", { className: "p2c-stats-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h3", { className: "p2c-stats-title", id: "p2c-stats-title", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("header", { className: "p2c-stats-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h3", { className: "p2c-stats-title", id: "p2c-stats-title", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
             "button",
             {
               type: "button",
@@ -6464,14 +6748,14 @@ function StatsBoard({ stats, loading, error, onRefresh, refreshing = false }) {
               "aria-label": collapsed ? "\u5C55\u5F00\u5B66\u4E60\u7EDF\u8BA1" : "\u6536\u8D77\u5B66\u4E60\u7EDF\u8BA1",
               title: collapsed ? "\u5C55\u5F00\u5B66\u4E60\u7EDF\u8BA1" : "\u6536\u8D77\u5B66\u4E60\u7EDF\u8BA1",
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ChevronDownIcon, { size: 13, className: "p2c-stats-chevron" }),
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u5B66\u4E60\u7EDF\u8BA1" })
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(ChevronDownIcon, { size: 13, className: "p2c-stats-chevron" }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "\u5B66\u4E60\u7EDF\u8BA1" })
               ]
             }
           ) }),
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-stats-window", children: "\u8FD1 30 \u5929" }),
-          summary !== null && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-stats-summary", title: summary, children: summary }),
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "p2c-stats-window", children: "\u8FD1 30 \u5929" }),
+          summary !== null && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "p2c-stats-summary", title: summary, children: summary }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
             "button",
             {
               type: "button",
@@ -6480,15 +6764,15 @@ function StatsBoard({ stats, loading, error, onRefresh, refreshing = false }) {
               disabled: loading || refreshing,
               "aria-label": refreshing ? "\u6B63\u5728\u5237\u65B0\u7EDF\u8BA1" : "\u5237\u65B0\u7EDF\u8BA1",
               title: "\u5237\u65B0\u7EDF\u8BA1",
-              children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(RefreshIcon, { size: 14 })
+              children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(RefreshIcon, { size: 14 })
             }
           )
         ] }),
-        error !== null && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-stats-error", role: "alert", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "p2c-stats-error-text", children: error.message }),
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "p2c-stats-error-actions", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "p2c-text-btn", onClick: error.retry, children: "\u91CD\u8BD5" }),
-            error.dismiss !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+        error !== null && /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "p2c-stats-error", role: "alert", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "p2c-stats-error-text", children: error.message }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "p2c-stats-error-actions", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "p2c-text-btn", onClick: error.retry, children: "\u91CD\u8BD5" }),
+            error.dismiss !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               "button",
               {
                 type: "button",
@@ -6500,18 +6784,18 @@ function StatsBoard({ stats, loading, error, onRefresh, refreshing = false }) {
             )
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "p2c-stats-body", id: "p2c-stats-body", hidden: collapsed, children: [
-          stats !== null && !empty && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("ul", { className: "p2c-stats-tiles", "aria-label": "\u4ECA\u65E5\u5B66\u4E60", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Tile, { label: "\u4ECA\u65E5\u9605\u8BFB", value: formatStatsDuration(stats.today.readingSeconds) }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Tile, { label: "\u4ECA\u65E5\u5361\u7247", value: `${stats.today.cards} \u5F20` }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Tile, { label: "\u4ECA\u65E5\u4E66\u76EE", value: `${stats.today.books.length} \u672C` })
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "p2c-stats-body", id: "p2c-stats-body", hidden: collapsed, children: [
+          stats !== null && !empty && /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("ul", { className: "p2c-stats-tiles", "aria-label": "\u4ECA\u65E5\u5B66\u4E60", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Tile, { label: "\u4ECA\u65E5\u9605\u8BFB", value: formatStatsDuration(stats.today.readingSeconds) }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Tile, { label: "\u4ECA\u65E5\u5361\u7247", value: `${stats.today.cards} \u5F20` }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Tile, { label: "\u4ECA\u65E5\u4E66\u76EE", value: `${stats.today.books.length} \u672C` })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Heatmap, { stats }),
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Totals, { stats })
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Heatmap, { stats }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Totals, { stats })
           ] }),
-          loading && stats === null && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { className: "p2c-stats-loading", role: "status", children: "\u6B63\u5728\u8BFB\u53D6\u8FD1 30 \u5929\u7684\u7EDF\u8BA1\u2026" }),
-          showEmpty && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { className: "p2c-stats-empty", children: EMPTY_COPY })
+          loading && stats === null && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "p2c-stats-loading", role: "status", children: "\u6B63\u5728\u8BFB\u53D6\u8FD1 30 \u5929\u7684\u7EDF\u8BA1\u2026" }),
+          showEmpty && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "p2c-stats-empty", children: EMPTY_COPY })
         ] })
       ]
     }
@@ -6519,45 +6803,45 @@ function StatsBoard({ stats, loading, error, onRefresh, refreshing = false }) {
 }
 
 // src/client/components/BookshelfBody.tsx
-var import_jsx_runtime11 = require("react/jsx-runtime");
+var import_jsx_runtime12 = require("react/jsx-runtime");
 function sortBooks(books) {
   return [...books].sort((a, b) => Date.parse(b.importedAt) - Date.parse(a.importedAt));
 }
 function looksLikePdf(file) {
   return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 }
-function BookshelfBody({ api, sessionId } = {}) {
+function BookshelfBody({ api, sessionId, onAskSelection } = {}) {
   const client = api ?? httpApi;
   usePluginStyles();
-  const [books, setBooks] = (0, import_react11.useState)([]);
-  const [status, setStatus] = (0, import_react11.useState)("loading");
-  const [loadError, setLoadError] = (0, import_react11.useState)(null);
-  const [notice, setNotice] = (0, import_react11.useState)(null);
-  const [importing, setImporting] = (0, import_react11.useState)(false);
-  const [openingId, setOpeningId] = (0, import_react11.useState)(null);
-  const [deletingId, setDeletingId] = (0, import_react11.useState)(null);
-  const [readerBook, setReaderBook] = (0, import_react11.useState)(null);
-  const [jumpRequest, setJumpRequest] = (0, import_react11.useState)(null);
-  const [tasksOpen, setTasksOpen] = (0, import_react11.useState)(false);
-  const [taskError, setTaskError] = (0, import_react11.useState)(null);
-  const shelfRequest = (0, import_react11.useRef)(0);
-  const shelfAbort = (0, import_react11.useRef)(null);
-  const openAbort = (0, import_react11.useRef)(null);
-  const importAbort = (0, import_react11.useRef)(null);
-  const lastFile = (0, import_react11.useRef)(null);
-  const autoOpened = (0, import_react11.useRef)(false);
-  const jumpToken = (0, import_react11.useRef)(0);
-  (0, import_react11.useEffect)(() => () => {
+  const [books, setBooks] = (0, import_react12.useState)([]);
+  const [status, setStatus] = (0, import_react12.useState)("loading");
+  const [loadError, setLoadError] = (0, import_react12.useState)(null);
+  const [notice, setNotice] = (0, import_react12.useState)(null);
+  const [importing, setImporting] = (0, import_react12.useState)(false);
+  const [openingId, setOpeningId] = (0, import_react12.useState)(null);
+  const [deletingId, setDeletingId] = (0, import_react12.useState)(null);
+  const [readerBook, setReaderBook] = (0, import_react12.useState)(null);
+  const [jumpRequest, setJumpRequest] = (0, import_react12.useState)(null);
+  const [tasksOpen, setTasksOpen] = (0, import_react12.useState)(false);
+  const [taskError, setTaskError] = (0, import_react12.useState)(null);
+  const shelfRequest = (0, import_react12.useRef)(0);
+  const shelfAbort = (0, import_react12.useRef)(null);
+  const openAbort = (0, import_react12.useRef)(null);
+  const importAbort = (0, import_react12.useRef)(null);
+  const lastFile = (0, import_react12.useRef)(null);
+  const autoOpened = (0, import_react12.useRef)(false);
+  const jumpToken = (0, import_react12.useRef)(0);
+  (0, import_react12.useEffect)(() => () => {
     shelfRequest.current += 1;
     shelfAbort.current?.abort();
     openAbort.current?.abort();
     importAbort.current?.abort();
   }, []);
-  const handleBookUpdated = (0, import_react11.useCallback)((updated) => {
+  const handleBookUpdated = (0, import_react12.useCallback)((updated) => {
     setReaderBook((current) => current !== null && current.id === updated.id ? updated : current);
     setBooks((current) => current.map((book) => book.id === updated.id ? { ...book, cardCount: updated.cardCount, chapterCount: updated.chapterCount } : book));
   }, []);
-  const handleBookCount = (0, import_react11.useCallback)((bookId, cardCount) => {
+  const handleBookCount = (0, import_react12.useCallback)((bookId, cardCount) => {
     setBooks((current) => current.map((book) => book.id === bookId ? { ...book, cardCount } : book));
   }, []);
   const generation = useGenerationJobs({
@@ -6571,11 +6855,11 @@ function BookshelfBody({ api, sessionId } = {}) {
     api: client,
     book: readerBook === null ? null : { id: readerBook.id, title: readerBook.title }
   });
-  const jumpToChapter = (0, import_react11.useCallback)((chapterIndex) => {
+  const jumpToChapter = (0, import_react12.useCallback)((chapterIndex) => {
     jumpToken.current += 1;
     setJumpRequest({ chapterIndex, token: jumpToken.current });
   }, []);
-  const openBook = (0, import_react11.useCallback)(async (id, chapterIndex) => {
+  const openBook = (0, import_react12.useCallback)(async (id, chapterIndex) => {
     openAbort.current?.abort();
     const controller = new AbortController();
     openAbort.current = controller;
@@ -6608,7 +6892,7 @@ function BookshelfBody({ api, sessionId } = {}) {
       if (!controller.signal.aborted) setOpeningId(null);
     }
   }, [client, jumpToChapter]);
-  const loadShelf = (0, import_react11.useCallback)(async (options) => {
+  const loadShelf = (0, import_react12.useCallback)(async (options) => {
     const requestId = shelfRequest.current + 1;
     shelfRequest.current = requestId;
     shelfAbort.current?.abort();
@@ -6634,10 +6918,10 @@ function BookshelfBody({ api, sessionId } = {}) {
       setStatus("error");
     }
   }, [client, openBook]);
-  (0, import_react11.useEffect)(() => {
+  (0, import_react12.useEffect)(() => {
     void loadShelf({ autoOpen: true });
   }, [loadShelf]);
-  const runImport = (0, import_react11.useCallback)(async (file) => {
+  const runImport = (0, import_react12.useCallback)(async (file) => {
     lastFile.current = file;
     importAbort.current?.abort();
     const controller = new AbortController();
@@ -6675,14 +6959,14 @@ function BookshelfBody({ api, sessionId } = {}) {
       if (!controller.signal.aborted) setImporting(false);
     }
   }, [client, openBook]);
-  const handleFile = (0, import_react11.useCallback)((file) => {
+  const handleFile = (0, import_react12.useCallback)((file) => {
     if (!looksLikePdf(file)) {
       setNotice({ message: "\u53EA\u652F\u6301 PDF \u6587\u4EF6\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002" });
       return;
     }
     void runImport(file);
   }, [runImport]);
-  const deleteBook2 = (0, import_react11.useCallback)(async (id) => {
+  const deleteBook2 = (0, import_react12.useCallback)(async (id) => {
     setDeletingId(id);
     setNotice(null);
     try {
@@ -6700,21 +6984,21 @@ function BookshelfBody({ api, sessionId } = {}) {
       setDeletingId(null);
     }
   }, [client]);
-  const openTasks = (0, import_react11.useCallback)(() => {
+  const openTasks = (0, import_react12.useCallback)(() => {
     setTaskError(null);
     setTasksOpen(true);
   }, []);
-  const closeTasks = (0, import_react11.useCallback)(() => {
+  const closeTasks = (0, import_react12.useCallback)(() => {
     setTasksOpen(false);
     setTaskError(null);
   }, []);
-  const cancelTask = (0, import_react11.useCallback)((jobId) => {
+  const cancelTask = (0, import_react12.useCallback)((jobId) => {
     setTaskError(null);
     void generation.cancel(jobId).catch((error) => {
       setTaskError(`\u53D6\u6D88\u5931\u8D25\uFF1A${errorMessage(error)}`);
     });
   }, [generation.cancel]);
-  const openJobChapter = (0, import_react11.useCallback)((job) => {
+  const openJobChapter = (0, import_react12.useCallback)((job) => {
     setTasksOpen(false);
     setTaskError(null);
     if (readerBook !== null && readerBook.id === job.bookId) {
@@ -6723,7 +7007,7 @@ function BookshelfBody({ api, sessionId } = {}) {
     }
     void openBook(job.bookId, job.chapterIndex);
   }, [jumpToChapter, openBook, readerBook]);
-  const readerGeneration = (0, import_react11.useMemo)(() => readerBook === null ? null : {
+  const readerGeneration = (0, import_react12.useMemo)(() => readerBook === null ? null : {
     jobs: generation.jobs,
     dismissed: generation.dismissed,
     start: (chapterIndex) => generation.start(readerBook.id, chapterIndex),
@@ -6731,7 +7015,7 @@ function BookshelfBody({ api, sessionId } = {}) {
     dismiss: generation.dismiss
   }, [generation.jobs, generation.dismissed, generation.start, generation.cancel, generation.dismiss, readerBook]);
   const showStats = status === "ready" && (books.length > 0 || (study.stats?.totals.activeDays ?? 0) > 0);
-  const statsPanel = showStats ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+  const statsPanel = showStats ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
     StatsBoard,
     {
       stats: study.stats,
@@ -6741,8 +7025,8 @@ function BookshelfBody({ api, sessionId } = {}) {
       refreshing: study.refreshing
     }
   ) : void 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "p2c-root", children: [
-    readerBook === null || readerGeneration === null ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "p2c-root", children: [
+    readerBook === null || readerGeneration === null ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
       Bookshelf,
       {
         books,
@@ -6770,12 +7054,13 @@ function BookshelfBody({ api, sessionId } = {}) {
         },
         ...statsPanel === void 0 ? {} : { statsPanel }
       }
-    ) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+    ) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
       Reader,
       {
         book: readerBook,
         api: client,
         ...sessionId === void 0 ? {} : { sessionId },
+        ...onAskSelection === void 0 ? {} : { onAskSelection },
         generation: readerGeneration,
         jumpRequest,
         onOpenTasks: openTasks,
@@ -6788,7 +7073,7 @@ function BookshelfBody({ api, sessionId } = {}) {
       },
       readerBook.id
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
       GenerationTasks,
       {
         open: tasksOpen,
@@ -6803,10 +7088,10 @@ function BookshelfBody({ api, sessionId } = {}) {
 }
 
 // src/client/components/OpenBookshelfButton.tsx
-var import_jsx_runtime12 = require("react/jsx-runtime");
+var import_jsx_runtime13 = require("react/jsx-runtime");
 function OpenBookshelfButton({ open }) {
   usePluginStyles();
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
     "button",
     {
       type: "button",
@@ -6816,7 +7101,7 @@ function OpenBookshelfButton({ open }) {
       },
       "aria-label": meta.title,
       title: meta.title,
-      children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(ShelfIcon, { size: 16 })
+      children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ShelfIcon, { size: 16 })
     }
   );
 }
@@ -6824,8 +7109,46 @@ function OpenBookshelfButton({ open }) {
 // src/client/index.tsx
 var TAB_ID = "dsh-pdf2card";
 var TAB_KIND = "pdf2card";
-var inject = ["slots", "sidebarRight", "sidebarRightTabs"];
+var inject = ["slots", "sidebarRight", "sidebarRightTabs", "sessions", "workspaces", "conversation", "uiWorkspace"];
+async function resolveReaderWorkspace(ctx) {
+  const existing = ctx.workspaces.list.getSnapshot().items.find((item) => item.title === READER_WORKSPACE_NAME);
+  if (existing !== void 0) return existing.workspaceId;
+  const path = await prepareReaderWorkspace();
+  const workspace = await ctx.workspaces.create({ path });
+  return workspace.workspaceId;
+}
+async function openQuoteSession(ctx, workspaceId, quote) {
+  const id = await ctx.sessions.create({ workspaceId });
+  const reference = ctx.sessions.retain(id, { source: "controllerOperation" });
+  try {
+    const input = ctx.conversation.input.for(reference.binding.ctx);
+    const inserted = input.insertQuote(quote.text, {
+      label: selection.quoteLabel,
+      title: quote.title,
+      detail: quote.detail,
+      body: quote.text
+    });
+    if (!inserted) {
+      const quoted = quote.text.split(/\r?\n/).map((line) => `> ${line}`).join("\n");
+      input.setDraft(`${quote.title} \xB7 ${quote.detail}
+
+${quoted}
+
+`);
+    }
+    ctx.uiWorkspace.openSession(id);
+  } finally {
+    reference.release();
+  }
+}
 function apply(ctx) {
+  let resolvingWorkspace;
+  const getWorkspace = () => {
+    resolvingWorkspace ??= resolveReaderWorkspace(ctx).finally(() => {
+      resolvingWorkspace = void 0;
+    });
+    return resolvingWorkspace;
+  };
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: TAB_ID,
     kind: TAB_KIND,
@@ -6844,9 +7167,10 @@ function apply(ctx) {
     {
       name: "sidebar.right.pane.tab",
       key: TAB_ID,
-      // The reader hands this id to POST /generate so the host uses the
-      // chatting Session's model; rendering works without it too.
-      inject: (sessionId) => ({ sessionId })
+      inject: (sessionId) => ({
+        sessionId,
+        onAskSelection: async (quote) => openQuoteSession(ctx, await getWorkspace(), quote)
+      })
     },
     BookshelfBody
   )), "pdf2card: tab body");

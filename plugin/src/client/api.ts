@@ -60,6 +60,7 @@ export interface Api {
   appendNote(request: AppendNoteRequest, signal?: AbortSignal): Promise<NoteAttemptResponse>
   /** Ask the host model to review one saved round. */
   evaluateNote(request: EvaluateNoteRequest, signal?: AbortSignal): Promise<NoteAttemptResponse>
+  translateSelection(text: string, sessionId?: string, signal?: AbortSignal): Promise<string>
   /** Host-persisted per-day study statistics, zero-filled over the window. */
   getStats(windowDays?: number, signal?: AbortSignal): Promise<StudyStats>
   /** Submit one day's increment; safe to retry because the host dedupes books. */
@@ -231,6 +232,23 @@ export async function evaluateNote(
   return readJson<NoteAttemptResponse>(response)
 }
 
+export async function prepareReaderWorkspace(): Promise<string> {
+  const response = await fetch(endpoint('reader-workspace'), { method: 'POST' })
+  const { path } = await readJson<{ path: string }>(response)
+  return path
+}
+
+export async function translateSelection(text: string, sessionId?: string, signal?: AbortSignal): Promise<string> {
+  const response = await fetch(endpoint('translate'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text, sessionId }),
+    signal,
+  })
+  const payload = await readJson<{ translation: string }>(response)
+  return payload.translation
+}
+
 /** A host that has not loaded the v0.5 routes answers 404 for the whole path. */
 const STATS_OUTDATED_MESSAGE = '宿主还没加载学习统计，请重启 DeepSeek Harness 后再试。'
 
@@ -277,6 +295,7 @@ export const httpApi: Api = {
   getNotes,
   appendNote,
   evaluateNote,
+  translateSelection,
   getStats,
   addStats,
 }

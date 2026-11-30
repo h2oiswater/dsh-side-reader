@@ -7,6 +7,10 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { READER_WORKSPACE_NAME } from '../shared/reader-workspace.ts'
 import type {
   BookDetail,
   BookResponse,
@@ -32,6 +36,8 @@ import { NotesStore, validateAppendNoteRequest } from './notes.ts'
 import { createBookDetail, parsePdf, type ParsedPdf } from './parse.ts'
 import { MAX_STATS_WINDOW_DAYS, MIN_STATS_WINDOW_DAYS, StatsStore } from './stats.ts'
 import { isValidBookId, summarizeBook } from './store.ts'
+import type { GetService } from './llm.ts'
+import { translateSelection } from './translate.ts'
 
 /** Import cap: 100 MiB of raw PDF bytes. */
 export const MAX_IMPORT_BYTES = 100 * 1024 * 1024
@@ -89,6 +95,7 @@ export interface RouteDeps {
   evaluate?: (request: EvaluateNoteRequest, signal: AbortSignal) => Promise<NoteAttemptResponse>
   /** Per-day study aggregates; optional so a host can mount without stats. */
   stats?: StatsStore
+  getService?: GetService
 }
 
 const JSON_CONTENT_TYPE = 'application/json; charset=utf-8'
@@ -331,6 +338,23 @@ async function handleEvaluate(deps: RouteDeps, request: Request): Promise<Respon
   }
 }
 
+async function handleReaderWorkspace(request: Request): Promise<Response> {
+  const path = join(homedir(), READER_WORKSPACE_NAME)
+  await mkdir(path, { recursive: true })
+  return jsonResponse(request, 200, { path })
+}
+
+async function handleTranslate(deps: RouteDeps, request: Request): Promise<Response> {
+  let payload: unknown
+  try {
+    payload = await request.json()
+  } catch {
+    throw new Pdf2CardError(400, 'invalid-request', '请选择要翻译的文字。')
+  }
+  const translation = await translateSelection(deps.getService ?? (() => undefined), payload, request.signal)
+  return jsonResponse(request, 200, { translation })
+}
+
 function route(deps: RouteDeps, path: string, methods: readonly FetchMethod[], handler: (request: Request) => Promise<Response>): FetchRoute {
   return {
     path,
@@ -371,6 +395,8 @@ export function createFetchRoutes(deps: RouteDeps): FetchRoute[] {
     route(scoped, '/api/pdf2card/notes', ['GET', 'HEAD', 'POST'], request => handleNotes(scoped, request)),
     route(scoped, '/api/pdf2card/stats', ['GET', 'HEAD', 'POST'], request => handleStats(scoped, request)),
     route(scoped, '/api/pdf2card/evaluate', ['POST'], request => handleEvaluate(scoped, request)),
+    route(scoped, '/api/pdf2card/translate', ['POST'], request => handleTranslate(scoped, request)),
+    route(scoped, '/api/pdf2card/reader-workspace', ['POST'], handleReaderWorkspace),
     route(scoped, '/api/pdf2card/health', ['GET', 'HEAD'], request => handleHealth(scoped, request)),
   ]
 }

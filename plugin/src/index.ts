@@ -79,6 +79,7 @@ export function apply(ctx: PluginContext, rawConfig?: unknown): void {
     store,
     notes,
     stats,
+    getService,
     version: pluginVersion,
     ...(logger === undefined ? {} : { logger }),
     generate: (request, signal) => generator.generate(request, signal),
