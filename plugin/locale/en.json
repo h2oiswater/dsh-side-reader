@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh side reader",
+    "description": "Read PDFs alongside your DeepSeek Harness conversation. Import PDFs into a bookshelf, switch between chapter text and study cards, and track your reading. AI can generate cards and assess your recall. PDFs need a text layer."
+  }
+}

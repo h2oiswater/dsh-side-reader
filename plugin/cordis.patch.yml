@@ -1,0 +1,6 @@
+# Profile patch contributed by the pdf2card bundle: one host row owns the
+# authenticated import/library routes and the client half registers the
+# right-sidebar reader.
+- insert:
+    - id: pdf2card
+      name: '@h2oiswater/dsh-side-reader'

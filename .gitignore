@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+dist/
+*.tgz
+*.zip
+*.pdf
+*.log
+.env
+.env.*
+.npmrc
+plugin/lib/*.map
+plugin/preview/preview.js
+plugin/preview/screenshots/

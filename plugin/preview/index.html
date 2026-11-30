@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>dsh side reader · 右侧栏预览</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: light;
+        --preview-ink: #28332b;
+        --preview-ink-soft: #68746b;
+        --preview-ink-faint: #7c877e;
+        --preview-line: rgba(30, 42, 32, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body,
+      #root {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #e9ede6;
+        color: var(--preview-ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #root {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .preview-bar {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 12px;
+        height: 52px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--preview-line);
+        background: linear-gradient(180deg, #f4f6f2 0%, #e9ede6 100%);
+      }
+
+      .preview-brand {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        color: var(--preview-ink);
+        font-size: 12px;
+        font-weight: 650;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+
+      .preview-dot {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #3f7558;
+        box-shadow: 0 0 0 3px rgba(63, 117, 88, 0.14);
+      }
+
+      .preview-sub {
+        color: var(--preview-ink-faint);
+        font-size: 10px;
+        font-weight: 450;
+        letter-spacing: 0;
+      }
+
+      .preview-control {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+        color: var(--preview-ink-soft);
+        font-size: 10.5px;
+        white-space: nowrap;
+      }
+
+      .preview-select {
+        height: 30px;
+        max-width: 158px;
+        padding: 0 8px;
+        border: 1px solid var(--preview-line);
+        border-radius: 8px;
+        background: #ffffff;
+        color: var(--preview-ink);
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+      }
+
+      .preview-select:focus-visible {
+        outline: 2px solid #2f6b4f;
+        outline-offset: 2px;
+      }
+
+      .preview-desk {
+        display: flex;
+        flex: 1 1 auto;
+        justify-content: center;
+        min-height: 0;
+        background:
+          radial-gradient(1100px 520px at 50% -10%, #f7f8f5 0%, #e9ede6 58%, #e2e7df 100%);
+      }
+
+      .preview-panel {
+        width: min(430px, 100%);
+        height: 100%;
+        overflow: hidden;
+        background: #ffffff;
+        box-shadow:
+          0 0 0 1px rgba(30, 42, 32, 0.10),
+          0 18px 50px -36px rgba(20, 30, 22, 0.55);
+      }
+
+      @media (min-width: 760px) {
+        .preview-panel {
+          width: 430px;
+          height: calc(100% - 20px);
+          margin-top: 10px;
+          border-radius: 14px 14px 0 0;
+        }
+      }
+
+      @media (max-width: 400px) {
+        .preview-sub {
+          display: none;
+        }
+
+        .preview-select {
+          max-width: 136px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="./preview.js"></script>
+  </body>
+</html>
