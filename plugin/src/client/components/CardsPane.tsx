@@ -1,5 +1,5 @@
 /**
- * Card mode: one paper card at a time, with the deck counter and the bridge
+ * Card mode: one study card at a time, with the deck counter and the bridge
  * back to the source page the card was cut from.
  *
  * Rich (question-led) cards replace the takeaway layout when `card.rich` is
@@ -8,7 +8,7 @@
  */
 import type { Card, Chapter } from '../../shared/types.ts'
 import type { Api } from '../api.ts'
-import { ArrowRightIcon, CardIcon, ChevronLeftIcon, ChevronRightIcon } from '../icons.tsx'
+import { ArrowRightIcon, CardIcon } from '../icons.tsx'
 import { GenerationPanel, type GenerationControls } from './GenerationPanel.tsx'
 import { RichCardView } from './RichCard.tsx'
 import { UnderstandingSection } from './UnderstandingSection.tsx'
@@ -21,7 +21,6 @@ export interface CardsPaneProps {
   api: Api
   sessionId?: string
   cardIndex: number
-  onCardIndex: (index: number) => void
   onShowOriginal: (page: number) => void
   generation?: GenerationControls
 }
@@ -62,7 +61,6 @@ export function CardsPane({
   api,
   sessionId,
   cardIndex,
-  onCardIndex,
   onShowOriginal,
   generation,
 }: CardsPaneProps) {
@@ -99,13 +97,6 @@ export function CardsPane({
     <div className="p2c-cards">
       {generationPanel}
 
-      <div className="p2c-cards-meta">
-        <span>
-          第 <strong>{chapter.index}</strong> 章 · {cards.length} 张卡片
-        </span>
-        <span>p.{card.page}</span>
-      </div>
-
       {card.rich !== undefined ? (
         <RichCardView
           card={card}
@@ -128,7 +119,6 @@ export function CardsPane({
         >
           <div className="p2c-card-topline">
             <span className="p2c-section-label">{section}</span>
-            <span className="p2c-card-index">{activeIndex + 1} / {cards.length}</span>
           </div>
 
           <h3 className="p2c-card-front">{card.front}</h3>
@@ -142,7 +132,15 @@ export function CardsPane({
             <p>{card.excerpt}</p>
             <div className="p2c-page-pills" aria-label="原文页码">
               {pages.map(page => (
-                <span className="p2c-page-pill" key={page}>p.{page}</span>
+                <button
+                  type="button"
+                  className="p2c-page-pill p2c-page-pill-btn"
+                  key={page}
+                  onClick={() => onShowOriginal(page)}
+                  aria-label={`跳到原文第 ${page} 页`}
+                >
+                  p.{page}
+                </button>
               ))}
             </div>
           </blockquote>
@@ -161,6 +159,7 @@ export function CardsPane({
           </section>
 
           <div className="p2c-card-actions">
+            <span className="p2c-card-counter" aria-hidden="true">{activeIndex + 1} / {cards.length}</span>
             <button
               type="button"
               className="p2c-text-btn"
@@ -172,36 +171,6 @@ export function CardsPane({
             </button>
           </div>
         </article>
-      )}
-
-      <div className="p2c-card-nav">
-        <button
-          type="button"
-          className="p2c-nav-btn"
-          onClick={() => onCardIndex(activeIndex - 1)}
-          disabled={activeIndex === 0}
-          aria-label="上一张卡片"
-        >
-          <ChevronLeftIcon size={14} />
-          上一张
-        </button>
-        <span className="p2c-card-counter" aria-live="polite">{activeIndex + 1} / {cards.length}</span>
-        <button
-          type="button"
-          className="p2c-nav-btn"
-          onClick={() => onCardIndex(activeIndex + 1)}
-          disabled={activeIndex >= cards.length - 1}
-          aria-label="下一张卡片"
-        >
-          下一张
-          <ChevronRightIcon size={14} />
-        </button>
-      </div>
-
-      {cards.length > 1 && (
-        <p className="p2c-kbd-hint" aria-hidden="true">
-          <kbd>←</kbd> <kbd>→</kbd> 切换卡片
-        </p>
       )}
     </div>
   )

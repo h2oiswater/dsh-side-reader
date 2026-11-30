@@ -8,8 +8,8 @@
  * chapters never cancels or hides the job itself — the toolbar badge and the
  * "still running" strip keep it visible.
  *
- * Arrow keys move the card deck only while focus is inside the reader and not
- * inside an input, select, textarea, or contenteditable.
+ * Arrow keys move the card deck while focus is inside the reader, except in
+ * controls and code blocks that handle those keys themselves.
  */
 import {
   useCallback,
@@ -114,11 +114,10 @@ function initialPosition(book: BookDetail): InitialPosition {
   }
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
+function hasOwnArrowKeys(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  const tag = target.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
-  return target.isContentEditable || target.closest('[contenteditable="true"]') !== null
+  return target.isContentEditable
+    || target.closest('input, textarea, select, [contenteditable="true"], .p2c-code-pre') !== null
 }
 
 export function Reader({
@@ -143,7 +142,10 @@ export function Reader({
 
   const chapters = book.chapters
   const currentChapter: Chapter | undefined = chapters[chapterIndex] ?? chapters[0]
-  const currentCard = currentChapter?.cards[cardIndex] ?? currentChapter?.cards[0]
+  const cardCount = currentChapter?.cards.length ?? 0
+  const activeCardIndex = cardIndex < cardCount ? cardIndex : 0
+  const currentCard = currentChapter?.cards[activeCardIndex]
+  const navigateCards = mode === 'cards' && cardCount > 0
 
   const runningCount = generation.jobs.filter(job => job.status === 'running').length
   const currentJob = useMemo(() => (
@@ -201,6 +203,12 @@ export function Reader({
     setScrollPage(null)
     scrollRef.current?.scrollTo({ top: 0 })
   }, [chapters.length])
+
+  const goToCard = (next: number): void => {
+    if (next < 0 || next >= cardCount || next === activeCardIndex) return
+    setCardIndex(next)
+    scrollRef.current?.scrollTo({ top: 0 })
+  }
 
   const showOriginal = useCallback((page: number | null): void => {
     setMode('original')
@@ -283,18 +291,17 @@ export function Reader({
   }
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-    if (mode !== 'cards' || currentChapter === undefined) return
+    if (!navigateCards) return
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    if (isTypingTarget(event.target)) return
-    const count = currentChapter.cards.length
-    if (count === 0) return
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault()
-      setCardIndex(current => Math.max(0, current - 1))
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault()
-      setCardIndex(current => Math.min(count - 1, current + 1))
+    if (hasOwnArrowKeys(event.target)) return
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const next = activeCardIndex + (event.key === 'ArrowLeft' ? -1 : 1)
+    if (next < 0 || next >= cardCount) return
+    if (event.target instanceof Element && event.target.closest('.p2c-paper-card') !== null) {
+      scrollRef.current?.focus({ preventScroll: true })
     }
+    goToCard(next)
   }
 
   const lowConfidence = book.detection.confidence === 'low'
@@ -356,44 +363,6 @@ export function Reader({
         </div>
       ) : (
         <>
-          <div className="p2c-chapterbar">
-            <button
-              type="button"
-              className="p2c-icon-btn"
-              onClick={() => goToChapter(chapterIndex - 1)}
-              disabled={chapterIndex <= 0}
-              aria-label="上一章"
-              title="上一章"
-            >
-              <ChevronLeftIcon size={15} />
-            </button>
-            <div className="p2c-select-wrap">
-              <select
-                className="p2c-chapter-select"
-                value={chapterIndex}
-                onChange={(event) => goToChapter(Number(event.currentTarget.value))}
-                aria-label="选择章节"
-              >
-                {chapters.map((chapter, index) => (
-                  <option value={index} key={`${chapter.index}-${chapter.title}`}>
-                    {chapterLabel(chapter, chapters.length)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon size={13} />
-            </div>
-            <button
-              type="button"
-              className="p2c-icon-btn"
-              onClick={() => goToChapter(chapterIndex + 1)}
-              disabled={chapterIndex >= chapters.length - 1}
-              aria-label="下一章"
-              title="下一章"
-            >
-              <ChevronRightIcon size={15} />
-            </button>
-          </div>
-
           {runningCount > 0 && visibleJob?.status !== 'running' && (
             <button type="button" className="p2c-reader-taskline" onClick={onOpenTasks}>
               <span className="p2c-spinner" aria-hidden="true" />
@@ -427,29 +396,83 @@ export function Reader({
             </div>
           )}
 
-          <div className={`p2c-reader-scroll p2c-scroll${mode === 'original' ? ' is-original' : ''}`} ref={scrollRef}>
-            {mode === 'cards' ? (
-              <CardsPane
-                chapter={currentChapter}
-                chapterPosition={chapterIndex}
-                bookId={book.id}
-                api={api}
-                {...(sessionId === undefined ? {} : { sessionId })}
-                cardIndex={cardIndex}
-                onCardIndex={setCardIndex}
-                onShowOriginal={showOriginal}
-                generation={generationControls}
-              />
-            ) : (
-              <OriginalPane
-                chapter={currentChapter}
-                language={book.language}
-                scrollPage={scrollPage}
-                scrollRef={scrollRef}
-                onScrolled={onScrolled}
-                onBackToCards={showCards}
-              />
-            )}
+          <span className="p2c-reader-announcement" role="status">
+            {navigateCards ? `第 ${activeCardIndex + 1} 张，共 ${cardCount} 张` : ''}
+          </span>
+          <div
+            className={`p2c-reader-scroll p2c-scroll${mode === 'original' ? ' is-original' : ''}`}
+            ref={scrollRef}
+            tabIndex={-1}
+          >
+            <div className="p2c-reader-flow">
+              <div className="p2c-reader-content">
+                {mode === 'cards' ? (
+                  <CardsPane
+                    chapter={currentChapter}
+                    chapterPosition={chapterIndex}
+                    bookId={book.id}
+                    api={api}
+                    {...(sessionId === undefined ? {} : { sessionId })}
+                    cardIndex={activeCardIndex}
+                    onShowOriginal={showOriginal}
+                    generation={generationControls}
+                  />
+                ) : (
+                  <OriginalPane
+                    chapter={currentChapter}
+                    language={book.language}
+                    scrollPage={scrollPage}
+                    scrollRef={scrollRef}
+                    onScrolled={onScrolled}
+                    onBackToCards={showCards}
+                  />
+                )}
+              </div>
+
+              <nav className="p2c-chapterbar" aria-label="阅读导航">
+                <button
+                  type="button"
+                  className={navigateCards ? "p2c-icon-btn p2c-card-step" : "p2c-icon-btn"}
+                  onClick={() => navigateCards ? goToCard(activeCardIndex - 1) : goToChapter(chapterIndex - 1)}
+                  disabled={navigateCards ? activeCardIndex === 0 : chapterIndex <= 0}
+                  aria-label={navigateCards ? '上一张卡片' : '上一章'}
+                  title={navigateCards ? '上一张卡片' : '上一章'}
+                >
+                  <ChevronLeftIcon size={15} />
+                  {navigateCards && <span>上一张</span>}
+                </button>
+                <div className="p2c-select-wrap" title={currentChapter.title}>
+                  <div className="p2c-chapter-caption" aria-hidden="true">
+                    <span className="p2c-chapter-name">{currentChapter.title}</span>
+                    <span className="p2c-chapter-position">第 {currentChapter.index}/{chapters.length} 章</span>
+                  </div>
+                  <select
+                    className="p2c-chapter-select"
+                    value={chapterIndex}
+                    onChange={(event) => goToChapter(Number(event.currentTarget.value))}
+                    aria-label="选择章节"
+                  >
+                    {chapters.map((chapter, index) => (
+                      <option value={index} key={`${chapter.index}-${chapter.title}`}>
+                        {chapterLabel(chapter, chapters.length)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDownIcon size={13} />
+                </div>
+                <button
+                  type="button"
+                  className={navigateCards ? "p2c-icon-btn p2c-card-step" : "p2c-icon-btn"}
+                  onClick={() => navigateCards ? goToCard(activeCardIndex + 1) : goToChapter(chapterIndex + 1)}
+                  disabled={navigateCards ? activeCardIndex >= cardCount - 1 : chapterIndex >= chapters.length - 1}
+                  aria-label={navigateCards ? '下一张卡片' : '下一章'}
+                  title={navigateCards ? '下一张卡片' : '下一章'}
+                >
+                  {navigateCards && <span>下一张</span>}
+                  <ChevronRightIcon size={15} />
+                </button>
+              </nav>
+            </div>
           </div>
         </>
       )}

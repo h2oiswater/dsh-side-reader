@@ -138,7 +138,6 @@ function RichCardBody({
         </span>
         <span className={`p2c-origin-badge ${origin.className}`}>{origin.label}</span>
         <span className="p2c-nav-chip">{rich.nav}</span>
-        <span className="p2c-card-index">{cardIndex + 1} / {total}</span>
       </div>
 
       <h3 className="p2c-rich-question">{rich.question}</h3>
@@ -198,6 +197,7 @@ function RichCardBody({
           </span>
         </div>
         <div className="p2c-rich-footer-row">
+          <span className="p2c-card-counter" aria-hidden="true">{cardIndex + 1} / {total}</span>
           <div className="p2c-page-pills" aria-label="回原书页码">
             {rich.backToBook.pages.map(page => (
               <button

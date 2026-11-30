@@ -2,13 +2,13 @@
 import { addDaysKey, dayKeyOf } from '../src/shared/stats.ts'
 import type { Block, BookDetail, BookSummary, Card, Chapter, DayStats, RichCard } from '../src/shared/types.ts'
 
-type SampleSection = { page: number; title: string; takeaway: string; text: string }
+type SampleSection = { page: number; title: string; takeaway: string; text: string; pages?: number[] }
 
 function takeawayChapter(index: number, title: string, sections: SampleSection[]): Chapter {
   const startPage = sections[0]?.page ?? 1
   const endPage = sections.at(-1)?.page ?? startPage
   const blocks: Block[] = [{ kind: 'heading', level: 1, page: startPage, text: title }]
-  const cards = sections.map(({ page, title, takeaway, text }, sectionIndex): Card => {
+  const cards = sections.map(({ page, pages = [page], title, takeaway, text }, sectionIndex): Card => {
     blocks.push({ kind: 'heading', level: 2, page, text: title }, { kind: 'para', page, text })
     return {
       id: `preview-${index}-${sectionIndex + 1}`,
@@ -17,7 +17,7 @@ function takeawayChapter(index: number, title: string, sections: SampleSection[]
       back: takeaway,
       excerpt: text,
       page,
-      pages: [page],
+      pages,
       kind: 'takeaway',
       origin: 'auto',
     }
@@ -31,7 +31,7 @@ function textLength(blocks: Block[]): number {
 
 const observation = takeawayChapter(1, '第一把尺子', [
   {
-    page: 1, title: '先记下能观察到的事',
+    page: 1, pages: [1, 2], title: '先记下能观察到的事',
     takeaway: '一条有用的观察写明时间、位置和眼前的现象。',
     text: '清早打开温室时，靠门的叶片挂着水珠，内侧的叶片是干的。如果只记“叶子很湿”，第二天便很难判断该去哪里看。记录时先给苗架编号，再写下巡查时间，最后描述变化。连着几天用同一个位置和时段观察，才看得出短暂的水珠与持久的湿润有什么区别。',
   },

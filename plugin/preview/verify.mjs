@@ -230,8 +230,40 @@ try {
   await page.waitForSelector('.p2c-paper-card')
   check('toggle back preserves card', (await page.locator('.p2c-card-counter').innerText()).replace(/\s+/g, ' ') === '2 / 4')
 
+  // ---- citation page jump -------------------------------------------------
+  await page.setViewportSize({ width: 430, height: 430 })
+  await page.getByRole('button', { name: '上一张卡片', exact: true }).click()
+  const citation = page.locator('.p2c-excerpt')
+  const firstCitedPage = citation.getByRole('button', { name: '跳到原文第 1 页', exact: true })
+  const secondCitedPage = citation.getByRole('button', { name: '跳到原文第 2 页', exact: true })
+  await page.locator('.p2c-paper-card').focus()
+  await page.keyboard.press('Tab')
+  check('Tab reaches the first cited page', await firstCitedPage.evaluate(button => button === document.activeElement))
+  await page.keyboard.press('Tab')
+  check('Tab reaches the second cited page', await secondCitedPage.evaluate(button => button === document.activeElement))
+
+  await page.locator('.p2c-reader-scroll').evaluate(scroller => {
+    scroller.addEventListener('scrollend', () => {
+      if (scroller.querySelector('.p2c-original') !== null) scroller.dataset.citationScrollEnded = 'true'
+    }, { signal: AbortSignal.timeout(5_000) })
+  })
+  await page.keyboard.press('Enter')
+  const settledScroll = page.locator('.p2c-reader-scroll[data-citation-scroll-ended="true"]')
+  const markerOffset = await settledScroll.evaluate(scroller => {
+    const marker = scroller.querySelector('.p2c-original [data-page="2"]')
+    if (marker === null) return null
+    const desiredTop = marker.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 6
+    const expectedTop = Math.max(0, Math.min(desiredTop, scroller.scrollHeight - scroller.clientHeight))
+    return scroller.scrollTop - expectedTop
+  }, undefined, { timeout: 5_000 })
+  check('quote page button settles on its own page instead of the card’s first page', markerOffset !== null && Math.abs(markerOffset) < 12, String(markerOffset))
+  await page.getByRole('button', { name: '回到卡片', exact: true }).first().click()
+  check('returning from a cited page preserves the card', (await page.locator('.p2c-card-counter').innerText()).trim() === '1 / 4')
+  await page.setViewportSize({ width: 430, height: 900 })
+  await page.getByRole('button', { name: '下一张卡片', exact: true }).click()
+
   // ---- explicit source jump ----------------------------------------------
-  await page.getByRole('button', { name: /查看原文/ }).click()
+  await page.locator('.p2c-card-actions').getByRole('button', { name: /查看原文/ }).click()
   await page.waitForSelector('.p2c-article-title')
   await page.waitForFunction(() => {
     const el = document.querySelector('.p2c-reader-scroll')

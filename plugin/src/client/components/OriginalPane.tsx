@@ -120,7 +120,7 @@ export function OriginalPane({
           <span className="p2c-blank-icon"><TextIcon size={18} /></span>
           <h3 className="p2c-blank-title">本章暂无原文</h3>
           <p className="p2c-blank-note">解析器没有为本章保留可读文本，可以先查看卡片或重新导入 PDF。</p>
-          <button type="button" className="p2c-btn p2c-btn-primary" onClick={onBackToCards}>
+          <button type="button" className="p2c-link-btn" onClick={onBackToCards}>
             回到卡片
           </button>
         </div>

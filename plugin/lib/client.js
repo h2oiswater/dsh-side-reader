@@ -307,28 +307,10 @@ var pdf2cardCss = `
   --p2c-danger-soft: color-mix(in srgb, var(--dsw-alias-state-error-primary, #cf222e) 9%, transparent);
   --p2c-warn: #a16207;
   --p2c-warn-soft: color-mix(in srgb, #a16207 9%, transparent);
-  --p2c-paper: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #ffffff) 90%, #f1e4c8);
   --p2c-paper-hi: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #ffffff) 96%, #fffdf4);
-  --p2c-paper-deep: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #ffffff) 82%, #e7d4ae);
-  --p2c-paper-edge: color-mix(in srgb, #6b5836 14%, transparent);
   --p2c-sans: var(--dsh-font-family-text, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif);
   --p2c-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
   --p2c-reading: Georgia, "Times New Roman", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  /*
-   * Reading surface only. Deliberately softer than the DSH label tokens:
-   * near-black on pure white is harsh for long-form text, especially at night.
-   */
-  --p2c-read-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "New York", ui-serif, "Charter", "Source Serif 4", "Source Serif Pro", "Noto Serif", Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
-  --p2c-read-paper: #f7f1e3;
-  --p2c-read-paper-hi: #fbf7ee;
-  --p2c-read-paper-deep: #efe6d2;
-  --p2c-read-ink: #3a352c;
-  --p2c-read-ink-strong: #26231d;
-  --p2c-read-ink-soft: #5d5546;
-  --p2c-read-faint: #877d6c;
-  --p2c-read-line: rgba(88, 74, 50, 0.14);
-  --p2c-read-edge: rgba(88, 74, 50, 0.18);
-  --p2c-read-shadow: 0 1px 1px rgba(77, 62, 36, 0.04), 0 14px 38px rgba(77, 62, 36, 0.07);
   --p2c-mono: var(--dsh-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   --p2c-radius: var(--dsw-radius-md, 8px);
   --p2c-radius-lg: var(--dsw-radius-lg, 12px);
@@ -342,21 +324,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   --p2c-accent-soft: color-mix(in srgb, #91c8aa 14%, transparent);
   --p2c-warn: #e0b15a;
   --p2c-warn-soft: color-mix(in srgb, #e0b15a 11%, transparent);
-  --p2c-paper: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #1b1f24) 90%, #d8bd8b);
   --p2c-paper-hi: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #1b1f24) 95%, #f0e2c6);
-  --p2c-paper-deep: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #1b1f24) 82%, #cbb184);
-  --p2c-paper-edge: color-mix(in srgb, #e8d3a7 12%, transparent);
-  /* Warm charcoal instead of pure black; ink stays below maximum contrast. */
-  --p2c-read-paper: #201e1a;
-  --p2c-read-paper-hi: #272420;
-  --p2c-read-paper-deep: #191714;
-  --p2c-read-ink: #d0c9bc;
-  --p2c-read-ink-strong: #e9e2d5;
-  --p2c-read-ink-soft: #b3aa9a;
-  --p2c-read-faint: #9a9080;
-  --p2c-read-line: rgba(232, 220, 199, 0.14);
-  --p2c-read-edge: rgba(232, 220, 199, 0.18);
-  --p2c-read-shadow: 0 1px 1px rgba(0, 0, 0, 0.24), 0 16px 38px rgba(0, 0, 0, 0.30);
 }
 
 .p2c-root {
@@ -1212,6 +1180,11 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 /* ---------------------------------------------------------------- reader */
 
 .p2c-reader {
+  --p2c-reader-gutter: clamp(16px, 4.5cqi, 26px);
+  --p2c-chapterbar-height: 46px;
+  --p2c-chapterbar-inset: 14px;
+  --p2c-chapterbar-gutter: clamp(14px, 7cqi, 34px);
+  --p2c-reader-bottom-space: calc(var(--p2c-chapterbar-height) + var(--p2c-chapterbar-inset) + 12px);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1396,44 +1369,116 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 }
 
 .p2c-chapterbar {
+  position: sticky;
+  z-index: 2;
+  inset-block-end: var(--p2c-chapterbar-inset);
+  inline-size: min(23rem, calc(100% - 2 * var(--p2c-chapterbar-gutter)));
+  block-size: var(--p2c-chapterbar-height);
+  margin-inline: auto;
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
-  padding: 7px 9px;
-  border-bottom: 0.5px solid var(--p2c-line);
-  background: var(--dsw-alias-bg-base, #ffffff);
+  gap: 2px;
+  padding-inline: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--p2c-surface-2);
+  --dsw-elevation-stroke-color: var(--p2c-line-strong);
+  box-shadow: var(--dsw-elevation-prominent, 0 0 0 1px var(--p2c-line-strong));
+}
+
+@supports (background: color-mix(in srgb, white 48%, transparent)) and
+  ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .p2c-chapterbar {
+    background: color-mix(in srgb, var(--p2c-surface-2) 48%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(125%);
+    backdrop-filter: blur(16px) saturate(125%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .p2c-chapterbar {
+    background: var(--p2c-surface-2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.p2c-chapterbar .p2c-icon-btn {
+  border-radius: 50%;
+  color: var(--p2c-ink);
+}
+
+.p2c-chapterbar .p2c-card-step {
+  width: auto;
+  min-width: 32px;
+  gap: 2px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .p2c-select-wrap {
   position: relative;
+  display: flex;
   flex: 1 1 auto;
+  align-items: center;
+  gap: 5px;
   min-width: 0;
+  min-height: 34px;
+  padding-inline: 8px;
+  border-radius: 999px;
+}
+
+.p2c-select-wrap:has(> select:focus-visible) {
+  outline: 2px solid var(--dsw-focus-ring-color, #2f6b4f);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .p2c-select-wrap:hover {
+    background: var(--p2c-hover);
+  }
 }
 
 .p2c-select-wrap > svg {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  color: var(--p2c-ink-faint);
+  flex: none;
+  color: var(--p2c-ink-soft);
   pointer-events: none;
-  transform: translateY(-50%);
+}
+
+.p2c-chapter-caption {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.p2c-chapter-name {
+  overflow: hidden;
+  color: var(--p2c-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.p2c-chapter-position {
+  color: var(--p2c-ink-soft);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .p2c-chapter-select {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 32px;
-  padding: 0 26px 0 9px;
-  overflow: hidden;
-  border: 1px solid var(--p2c-line);
-  border-radius: var(--p2c-radius);
-  background: var(--p2c-surface-2);
-  color: var(--p2c-ink);
-  font-size: 11px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  appearance: none;
+  height: 100%;
+  opacity: 0;
   cursor: pointer;
 }
 
@@ -1478,19 +1523,40 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   color: var(--p2c-warn);
 }
 
+.p2c-reader-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .p2c-reader-scroll {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  padding: 12px 12px 30px;
+  padding-block: 12px var(--p2c-chapterbar-inset);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding-block-end: var(--p2c-reader-bottom-space);
 }
 
-/* The reading pane sits on a warm, low-glare tint instead of pure white. */
+/* The sticky bar stays inside the scroll area so gestures on it can scroll the reader. */
+.p2c-reader-flow {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+
+.p2c-reader-content {
+  flex: 1 0 auto;
+  min-width: 0;
+  padding-block-end: 12px;
+}
+
 .p2c-reader-scroll.is-original {
   padding-top: 14px;
-  background: color-mix(in srgb, var(--p2c-read-paper) 30%, var(--p2c-surface-2));
 }
 
 /* ----------------------------------------------------------------- cards */
@@ -1499,53 +1565,14 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   display: flex;
   flex-direction: column;
   gap: 11px;
-  width: 100%;
-  max-width: 35rem;
+  width: min(35rem, 100%);
   min-width: 0;
   margin: 0 auto;
 }
 
-.p2c-cards-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 2px;
-  color: var(--p2c-ink-faint);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-}
-
-.p2c-cards-meta strong {
-  color: var(--p2c-ink-soft);
-  font-weight: 600;
-}
-
 .p2c-paper-card {
-  position: relative;
   padding: 18px 17px 14px;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--p2c-paper-edge) 80%, var(--p2c-line));
-  border-radius: 15px;
-  background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--p2c-paper-hi) 75%, transparent), transparent 55%),
-    linear-gradient(178deg, var(--p2c-paper-hi), var(--p2c-paper));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    0 1px 2px color-mix(in srgb, #4a3b22 8%, transparent),
-    0 16px 30px -26px color-mix(in srgb, #3a2c15 55%, transparent);
-  outline: none;
-}
-
-.p2c-paper-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-image: repeating-linear-gradient(0deg, transparent 0, transparent 31px, color-mix(in srgb, #8a7448 6%, transparent) 31px, color-mix(in srgb, #8a7448 6%, transparent) 32px);
-  opacity: 0.5;
-  pointer-events: none;
+  font-family: var(--dsw-font-family, var(--p2c-sans));
 }
 
 .p2c-paper-card:focus-visible {
@@ -1564,7 +1591,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 
 .p2c-section-label {
   overflow: hidden;
-  color: var(--p2c-accent);
+  color: var(--p2c-ink-soft);
   font-size: 9.5px;
   font-weight: 650;
   letter-spacing: 0.09em;
@@ -1574,22 +1601,11 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   white-space: nowrap;
 }
 
-.p2c-card-index {
-  flex: none;
-  margin-left: auto;
-  color: var(--p2c-ink-faint);
-  font-family: var(--p2c-mono);
-  font-size: 9.5px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.03em;
-}
-
 .p2c-card-front {
   position: relative;
   z-index: 1;
   margin: 9px 0 13px;
   color: var(--p2c-ink);
-  font-family: var(--p2c-sans);
   font-size: 19px;
   font-weight: 650;
   line-height: 1.38;
@@ -1602,7 +1618,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   position: relative;
   z-index: 1;
   padding: 1px 0 1px 11px;
-  border-left: 2px solid var(--p2c-accent);
+  border-inline-start: 2px solid var(--p2c-line-strong);
 }
 
 .p2c-card-back-label {
@@ -1629,9 +1645,9 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   z-index: 1;
   margin: 14px 0 0;
   padding: 10px 11px 9px 17px;
-  border: 0;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--p2c-paper-deep) 34%, transparent);
+  border: 1px solid var(--p2c-line);
+  border-radius: var(--p2c-radius);
+  background: var(--p2c-surface-2);
   color: var(--p2c-ink-soft);
   font-size: 11.5px;
   line-height: 1.68;
@@ -1665,7 +1681,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   align-items: center;
   height: 18px;
   padding: 0 6px;
-  border: 1px solid color-mix(in srgb, var(--p2c-line) 80%, var(--p2c-paper-deep));
+  border: 1px solid var(--p2c-line-strong);
   border-radius: 999px;
   background: color-mix(in srgb, var(--p2c-surface) 60%, transparent);
   color: var(--p2c-ink-soft);
@@ -1680,8 +1696,11 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: 6px;
   margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--p2c-line);
 }
 
 .p2c-card-actions .p2c-text-btn {
@@ -1689,76 +1708,12 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   font-size: 10.5px;
 }
 
-.p2c-card-nav {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-}
-
-.p2c-card-nav .p2c-nav-btn {
-  display: inline-flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 36px;
-  border: 1px solid var(--p2c-line);
-  border-radius: 9px;
-  background: var(--p2c-surface);
+.p2c-card-counter {
+  flex: none;
   color: var(--p2c-ink-soft);
   font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
-}
-
-@media (hover: hover) {
-  .p2c-card-nav .p2c-nav-btn:hover:not(:disabled) {
-    border-color: var(--p2c-line-strong);
-    background: var(--p2c-surface-2);
-    color: var(--p2c-ink);
-  }
-}
-
-.p2c-card-nav .p2c-nav-btn:disabled {
-  opacity: 0.32;
-  cursor: default;
-}
-
-.p2c-card-counter {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 54px;
-  color: var(--p2c-ink-faint);
-  font-family: var(--p2c-mono);
-  font-size: 10.5px;
   font-variant-numeric: tabular-nums;
-}
-
-.p2c-kbd-hint {
-  margin: -2px 0 2px;
-  color: var(--p2c-ink-faint);
-  font-size: 9.5px;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.p2c-kbd-hint kbd {
-  display: inline-block;
-  min-width: 15px;
-  margin: 0 1px;
-  padding: 0 3px;
-  border: 1px solid var(--p2c-line);
-  border-bottom-width: 1.5px;
-  border-radius: 4px;
-  background: var(--p2c-surface);
-  color: var(--p2c-ink-soft);
-  font-family: var(--p2c-mono);
-  font-size: 9px;
-  line-height: 15px;
-  text-align: center;
+  white-space: nowrap;
 }
 
 .p2c-blank {
@@ -1815,7 +1770,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 
 .p2c-rich-eyebrow-text {
   min-width: 0;
-  color: var(--p2c-accent);
+  color: var(--p2c-ink-soft);
   font-size: 9.5px;
   font-weight: 650;
   letter-spacing: 0.06em;
@@ -1874,16 +1829,11 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   white-space: nowrap;
 }
 
-.p2c-rich-eyebrow .p2c-card-index {
-  margin-left: auto;
-}
-
 .p2c-rich-question {
   position: relative;
   z-index: 1;
   margin: 9px 0 7px;
   color: var(--p2c-ink);
-  font-family: var(--p2c-sans);
   font-size: 20px;
   font-weight: 650;
   line-height: 1.35;
@@ -1911,10 +1861,9 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   max-width: 100%;
   margin: 13px 0 0;
   overflow: hidden;
-  border: 1px solid rgba(214, 235, 220, 0.10);
+  border: 1px solid var(--p2c-line-strong);
   border-radius: 11px;
-  background: #16241d;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: var(--p2c-surface);
 }
 
 .p2c-code-head {
@@ -1925,11 +1874,11 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   gap: 4px 10px;
   margin: 0;
   padding: 8px 11px 6px;
-  background: #213429;
+  background: var(--p2c-surface-2);
 }
 
 .p2c-code-caption {
-  color: #eef7f0;
+  color: var(--p2c-ink);
   font-size: 10.5px;
   font-weight: 600;
   line-height: 1.45;
@@ -1937,7 +1886,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 }
 
 .p2c-code-source {
-  color: #a9c2b1;
+  color: var(--p2c-ink-soft);
   font-family: var(--p2c-mono);
   font-size: 8.5px;
   line-height: 1.45;
@@ -1949,7 +1898,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   flex-wrap: wrap;
   gap: 4px;
   padding: 6px 11px 0;
-  background: #16241d;
+  background: var(--p2c-surface);
 }
 
 .p2c-code-badge,
@@ -1959,8 +1908,8 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   height: 15px;
   padding: 0 5px;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #b9cfc2;
+  background: var(--p2c-hover);
+  color: var(--p2c-ink-soft);
   font-family: var(--p2c-mono);
   font-size: 8px;
   letter-spacing: 0.02em;
@@ -1969,16 +1918,16 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 }
 
 .p2c-prov-badge.is-verbatim {
-  color: #cfe6d4;
+  color: var(--p2c-accent);
 }
 
 .p2c-prov-badge.is-paraphrased {
-  color: #e3c58d;
+  color: var(--p2c-warn);
 }
 
 .p2c-code-focus {
-  background: rgba(145, 200, 170, 0.13);
-  color: #cfe6d4;
+  background: var(--p2c-accent-soft);
+  color: var(--p2c-accent);
 }
 
 .p2c-code-pre {
@@ -1989,9 +1938,9 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(185, 207, 194, 0.42) transparent;
-  background: #16241d;
-  color: #e8f4ea;
+  scrollbar-color: var(--dsw-alias-scrollbar-bg-l2, var(--p2c-ink-faint)) transparent;
+  background: var(--p2c-surface);
+  color: var(--p2c-ink);
   font-family: var(--p2c-mono);
   font-size: 11.5px;
   line-height: 1.62;
@@ -2014,7 +1963,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   display: inline-block;
   width: 2.1em;
   margin-right: 9px;
-  color: #7f9d8b;
+  color: var(--p2c-ink-soft);
   text-align: right;
   user-select: none;
   -webkit-user-select: none;
@@ -2400,7 +2349,7 @@ body[data-ds-dark-theme] .p2c-header-trigger {
   z-index: 1;
   margin-top: 11px;
   padding-top: 9px;
-  border-top: 1px dashed var(--p2c-line);
+  border-top: 1px solid var(--p2c-line);
 }
 
 .p2c-backbook {
@@ -2436,10 +2385,9 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 }
 
 .p2c-rich-footer-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
   margin-top: 5px;
 }
@@ -2462,7 +2410,6 @@ body[data-ds-dark-theme] .p2c-header-trigger {
 }
 
 .p2c-rich-jump {
-  margin-left: auto;
   font-size: 10px;
 }
 
@@ -2971,15 +2918,9 @@ body[data-ds-dark-theme] .p2c-task-overlay {
 .p2c-original {
   max-width: 33rem;
   margin: 0 auto;
-  padding: 21px 20px 24px;
-  border: 1px solid var(--p2c-read-edge);
-  border-radius: 14px;
-  background:
-    linear-gradient(180deg, var(--p2c-read-paper-hi) 0, var(--p2c-read-paper) 140px);
-  box-shadow: var(--p2c-read-shadow);
-  color: var(--p2c-read-ink);
-  font-family: var(--p2c-read-serif);
-  font-synthesis: none;
+  padding: 21px var(--p2c-reader-gutter) 24px;
+  font-family: var(--dsw-font-family, var(--p2c-sans));
+  font-size: var(--dsh-content-font-size, 14px);
 }
 
 .p2c-article-top {
@@ -2991,49 +2932,44 @@ body[data-ds-dark-theme] .p2c-task-overlay {
 }
 
 .p2c-article-eyebrow {
-  color: color-mix(in srgb, var(--p2c-accent) 78%, var(--p2c-read-ink));
-  font-family: var(--p2c-sans);
-  font-size: 9px;
-  font-weight: 650;
-  letter-spacing: 0.15em;
+  color: var(--p2c-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.4;
-  text-transform: uppercase;
 }
 
-.p2c-link-btn {
+.p2c-original .p2c-link-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   min-height: 32px;
   padding: 0 7px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--p2c-radius);
   background: transparent;
-  color: var(--p2c-accent);
-  font-family: var(--p2c-sans);
-  font-size: 10.5px;
+  color: var(--p2c-ink-soft);
+  font-size: 12px;
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
 }
 
 @media (hover: hover) {
-  .p2c-link-btn:hover {
-    background: var(--p2c-accent-soft);
+  .p2c-original .p2c-link-btn:hover {
+    background: var(--p2c-hover);
+    color: var(--p2c-ink);
   }
 }
 
 .p2c-article-head {
   margin-bottom: 4px;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--p2c-read-line);
+  border-bottom: 1px solid var(--p2c-line);
 }
 
 .p2c-article-title {
   margin: 5px 0 8px;
-  color: var(--p2c-read-ink-strong);
-  font-family: var(--p2c-read-serif);
-  font-size: 23px;
+  font-size: 1.6em;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.008em;
@@ -3045,11 +2981,9 @@ body[data-ds-dark-theme] .p2c-task-overlay {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  color: var(--p2c-read-faint);
-  font-family: var(--p2c-sans);
-  font-size: 9.5px;
+  color: var(--p2c-ink-soft);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
 }
 
 .p2c-page-group {
@@ -3061,10 +2995,9 @@ body[data-ds-dark-theme] .p2c-task-overlay {
   align-items: center;
   gap: 8px;
   margin: 20px 0 11px;
-  color: var(--p2c-read-faint);
-  font-family: var(--p2c-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.1em;
+  color: var(--p2c-ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   line-height: 1.4;
   scroll-margin-top: 8px;
 }
@@ -3073,79 +3006,52 @@ body[data-ds-dark-theme] .p2c-task-overlay {
   content: "";
   flex: 1 1 auto;
   height: 1px;
-  background: var(--p2c-read-line);
+  background: var(--p2c-line);
 }
 
-.p2c-original h3,
-.p2c-original h4 {
-  color: var(--p2c-read-ink-strong);
-  font-family: var(--p2c-read-serif);
+.p2c-page-group > h3,
+.p2c-page-group > h4 {
   font-weight: 600;
   letter-spacing: -0.004em;
   overflow-wrap: break-word;
   text-wrap: balance;
 }
 
-.p2c-original h3 {
+.p2c-page-group > h3 {
   margin: 1.75em 0 0.62em;
-  font-size: 17.5px;
+  font-size: 1.25em;
   line-height: 1.42;
 }
 
-.p2c-original h4 {
+.p2c-page-group > h4 {
   margin: 1.55em 0 0.5em;
-  font-size: 15px;
+  font-size: 1.1em;
   line-height: 1.45;
 }
 
-.p2c-original h3:first-child,
-.p2c-original h4:first-child {
+.p2c-page-marker + h3,
+.p2c-page-marker + h4 {
   margin-top: 0.2em;
 }
 
-/*
- * Long-form reading typography: warm paper, ink below maximum contrast, a
- * book serif, and ragged-right English (justified Latin text in a narrow
- * sidebar produces rivers). CJK still justifies by character.
- */
-.p2c-original p {
+.p2c-page-group > p {
   margin: 0 0 1.12em;
-  color: var(--p2c-read-ink);
-  font-family: var(--p2c-read-serif);
-  font-size: calc(var(--dsh-content-font-size, 14px) + 1.5px);
-  font-weight: 400;
-  line-height: 1.9;
-  letter-spacing: 0.002em;
+  line-height: 1.75;
   overflow-wrap: break-word;
   text-align: start;
   text-wrap: pretty;
-  hyphens: manual;
-  -webkit-hyphens: manual;
-  font-kerning: normal;
-  font-variant-ligatures: common-ligatures;
-  font-variant-numeric: oldstyle-nums proportional-nums;
-  orphans: 2;
-  widows: 2;
 }
 
-.p2c-original[lang="zh"] p,
-.p2c-original[lang="zh-Hans"] p {
-  line-height: 1.98;
-  letter-spacing: 0.015em;
+.p2c-original[lang="zh"] .p2c-page-group > p,
+.p2c-original[lang="zh-Hans"] .p2c-page-group > p {
+  line-height: 1.85;
   text-align: justify;
   text-justify: inter-character;
-  hyphens: manual;
-  font-variant-numeric: normal;
 }
 
-.p2c-original[lang="en"] p {
-  text-align: start;
+.p2c-original[lang="en"] .p2c-page-group > p {
   hyphens: auto;
   -webkit-hyphens: auto;
-}
-
-.p2c-original ::selection {
-  background: color-mix(in srgb, var(--p2c-accent) 22%, transparent);
 }
 
 .p2c-original-end {
@@ -3153,17 +3059,19 @@ body[data-ds-dark-theme] .p2c-task-overlay {
   justify-content: center;
   margin-top: 22px;
   padding-top: 15px;
-  border-top: 1px solid var(--p2c-read-line);
+  border-top: 1px solid var(--p2c-line);
 }
 
-.p2c-original-end .p2c-link-btn {
+.p2c-original .p2c-blank-note {
+  color: var(--p2c-ink-soft);
+  font-size: 12px;
+}
+
+.p2c-original-end .p2c-link-btn,
+.p2c-original .p2c-blank .p2c-link-btn {
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid var(--p2c-read-line);
-  border-radius: 8px;
-  background: var(--p2c-read-paper-hi);
-  color: var(--p2c-read-ink-soft);
-  font-size: 11px;
+  border: 1px solid var(--p2c-line);
 }
 
 /* ----------------------------------------------------------- study stats */
@@ -3526,7 +3434,31 @@ body[data-ds-dark-theme] .p2c-task-overlay {
   font-weight: 650;
 }
 
+/* --------------------------------------------------------- reader width */
+
+@container pdf2card (max-width: 36rem) {
+  .p2c-cards > .p2c-gen,
+  .p2c-cards > .p2c-gen-badges,
+  .p2c-cards > .p2c-blank {
+    margin-inline: var(--p2c-reader-gutter);
+  }
+
+  .p2c-cards > .p2c-paper-card {
+    padding-inline: var(--p2c-reader-gutter);
+  }
+
+  .p2c-cards > .p2c-paper-card:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
 /* ---------------------------------------------------------- compact pane */
+
+@container pdf2card (max-width: 280px) {
+  .p2c-card-step > span {
+    display: none;
+  }
+}
 
 @container pdf2card (max-width: 379px) {
   .p2c-shelf-head {
@@ -3538,7 +3470,7 @@ body[data-ds-dark-theme] .p2c-task-overlay {
   }
 
   .p2c-reader-scroll {
-    padding: 10px 10px 26px;
+    padding-block-start: 10px;
   }
 
   .p2c-book {
@@ -3603,17 +3535,8 @@ body[data-ds-dark-theme] .p2c-task-overlay {
     margin-left: 0;
   }
 
-  .p2c-article-title {
-    font-size: 21px;
-  }
-
   .p2c-original {
-    padding: 17px 14px 20px;
-    border-radius: 12px;
-  }
-
-  .p2c-reader-scroll.is-original {
-    padding: 10px 10px 26px;
+    padding-block: 17px 20px;
   }
 
   .p2c-task-panel {
@@ -5683,12 +5606,7 @@ function RichCardBody({
             rich.tag
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: `p2c-origin-badge ${origin.className}`, children: origin.label }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "p2c-nav-chip", children: rich.nav }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "p2c-card-index", children: [
-            cardIndex + 1,
-            " / ",
-            total
-          ] })
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "p2c-nav-chip", children: rich.nav })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("h3", { className: "p2c-rich-question", children: rich.question }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "p2c-rich-lead", children: rich.cardFace }),
@@ -5737,6 +5655,11 @@ function RichCardBody({
             ] })
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "p2c-rich-footer-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "p2c-card-counter", "aria-hidden": "true", children: [
+              cardIndex + 1,
+              " / ",
+              total
+            ] }),
             /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "p2c-page-pills", "aria-label": "\u56DE\u539F\u4E66\u9875\u7801", children: rich.backToBook.pages.map((page) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
               "button",
               {
@@ -5806,7 +5729,6 @@ function CardsPane({
   api,
   sessionId,
   cardIndex,
-  onCardIndex,
   onShowOriginal,
   generation
 }) {
@@ -5830,19 +5752,6 @@ function CardsPane({
   const section = sectionBadge(card);
   return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "p2c-cards", children: [
     generationPanel,
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "p2c-cards-meta", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { children: [
-        "\u7B2C ",
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("strong", { children: chapter.index }),
-        " \u7AE0 \xB7 ",
-        cards.length,
-        " \u5F20\u5361\u7247"
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { children: [
-        "p.",
-        card.page
-      ] })
-    ] }),
     card.rich !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
       RichCardView,
       {
@@ -5865,14 +5774,7 @@ function CardsPane({
         "aria-roledescription": "\u5B66\u4E60\u5361\u7247",
         "aria-label": `\u7B2C ${activeIndex + 1} \u5F20\uFF0C\u5171 ${cards.length} \u5F20\uFF1A${card.front}`,
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "p2c-card-topline", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "p2c-section-label", children: section }),
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { className: "p2c-card-index", children: [
-              activeIndex + 1,
-              " / ",
-              cards.length
-            ] })
-          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "p2c-card-topline", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "p2c-section-label", children: section }) }),
           /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("h3", { className: "p2c-card-front", children: card.front }),
           /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "p2c-card-back", children: [
             /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "p2c-card-back-label", children: "\u8981\u70B9" }),
@@ -5880,10 +5782,20 @@ function CardsPane({
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("blockquote", { className: "p2c-excerpt", children: [
             /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("p", { children: card.excerpt }),
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "p2c-page-pills", "aria-label": "\u539F\u6587\u9875\u7801", children: pages.map((page) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { className: "p2c-page-pill", children: [
-              "p.",
+            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "p2c-page-pills", "aria-label": "\u539F\u6587\u9875\u7801", children: pages.map((page) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+              "button",
+              {
+                type: "button",
+                className: "p2c-page-pill p2c-page-pill-btn",
+                onClick: () => onShowOriginal(page),
+                "aria-label": `\u8DF3\u5230\u539F\u6587\u7B2C ${page} \u9875`,
+                children: [
+                  "p.",
+                  page
+                ]
+              },
               page
-            ] }, page)) })
+            )) })
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("section", { className: "p2c-understanding p2c-understanding-inline", "aria-label": "\u7528\u81EA\u5DF1\u7684\u8BDD\u8BF4\u4E00\u904D", children: [
             /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("h4", { className: "p2c-understanding-title", children: "\u7528\u81EA\u5DF1\u7684\u8BDD\u8BF4\u4E00\u904D" }),
@@ -5900,64 +5812,30 @@ function CardsPane({
               `${chapterPosition}:${card.id}`
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "p2c-card-actions", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
-            "button",
-            {
-              type: "button",
-              className: "p2c-text-btn",
-              onClick: () => onShowOriginal(card.page),
-              "aria-label": `\u67E5\u770B\u539F\u6587\u7B2C ${card.page} \u9875`,
-              children: [
-                "\u67E5\u770B\u539F\u6587 \xB7 p.",
-                card.page,
-                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(ArrowRightIcon, { size: 12 })
-              ]
-            }
-          ) })
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "p2c-card-actions", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { className: "p2c-card-counter", "aria-hidden": "true", children: [
+              activeIndex + 1,
+              " / ",
+              cards.length
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+              "button",
+              {
+                type: "button",
+                className: "p2c-text-btn",
+                onClick: () => onShowOriginal(card.page),
+                "aria-label": `\u67E5\u770B\u539F\u6587\u7B2C ${card.page} \u9875`,
+                children: [
+                  "\u67E5\u770B\u539F\u6587 \xB7 p.",
+                  card.page,
+                  /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(ArrowRightIcon, { size: 12 })
+                ]
+              }
+            )
+          ] })
         ]
       }
-    ),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "p2c-card-nav", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
-        "button",
-        {
-          type: "button",
-          className: "p2c-nav-btn",
-          onClick: () => onCardIndex(activeIndex - 1),
-          disabled: activeIndex === 0,
-          "aria-label": "\u4E0A\u4E00\u5F20\u5361\u7247",
-          children: [
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(ChevronLeftIcon, { size: 14 }),
-            "\u4E0A\u4E00\u5F20"
-          ]
-        }
-      ),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { className: "p2c-card-counter", "aria-live": "polite", children: [
-        activeIndex + 1,
-        " / ",
-        cards.length
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
-        "button",
-        {
-          type: "button",
-          className: "p2c-nav-btn",
-          onClick: () => onCardIndex(activeIndex + 1),
-          disabled: activeIndex >= cards.length - 1,
-          "aria-label": "\u4E0B\u4E00\u5F20\u5361\u7247",
-          children: [
-            "\u4E0B\u4E00\u5F20",
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(ChevronRightIcon, { size: 14 })
-          ]
-        }
-      )
-    ] }),
-    cards.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("p", { className: "p2c-kbd-hint", "aria-hidden": "true", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("kbd", { children: "\u2190" }),
-      " ",
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("kbd", { children: "\u2192" }),
-      " \u5207\u6362\u5361\u7247"
-    ] })
+    )
   ] });
 }
 
@@ -6057,7 +5935,7 @@ function OriginalPane({
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "p2c-blank-icon", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(TextIcon, { size: 18 }) }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("h3", { className: "p2c-blank-title", children: "\u672C\u7AE0\u6682\u65E0\u539F\u6587" }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { className: "p2c-blank-note", children: "\u89E3\u6790\u5668\u6CA1\u6709\u4E3A\u672C\u7AE0\u4FDD\u7559\u53EF\u8BFB\u6587\u672C\uFF0C\u53EF\u4EE5\u5148\u67E5\u770B\u5361\u7247\u6216\u91CD\u65B0\u5BFC\u5165 PDF\u3002" }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "p2c-btn p2c-btn-primary", onClick: onBackToCards, children: "\u56DE\u5230\u5361\u7247" })
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "p2c-link-btn", onClick: onBackToCards, children: "\u56DE\u5230\u5361\u7247" })
     ] }) : groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "p2c-page-group", "data-page": group.page, "aria-label": `\u7B2C ${group.page} \u9875`, children: [
       /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "p2c-page-marker", children: [
         "p.",
@@ -6088,11 +5966,9 @@ function initialPosition(book) {
     mode: saved?.mode === "original" ? "original" : "cards"
   };
 }
-function isTypingTarget(target) {
+function hasOwnArrowKeys(target) {
   if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  return target.isContentEditable || target.closest('[contenteditable="true"]') !== null;
+  return target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"], .p2c-code-pre') !== null;
 }
 function Reader({
   book,
@@ -6115,7 +5991,10 @@ function Reader({
   const scrollRef = (0, import_react9.useRef)(null);
   const chapters = book.chapters;
   const currentChapter = chapters[chapterIndex] ?? chapters[0];
-  const currentCard = currentChapter?.cards[cardIndex] ?? currentChapter?.cards[0];
+  const cardCount = currentChapter?.cards.length ?? 0;
+  const activeCardIndex = cardIndex < cardCount ? cardIndex : 0;
+  const currentCard = currentChapter?.cards[activeCardIndex];
+  const navigateCards = mode === "cards" && cardCount > 0;
   const runningCount = generation.jobs.filter((job) => job.status === "running").length;
   const currentJob = (0, import_react9.useMemo)(() => generation.jobs.find((job) => job.bookId === book.id && job.chapterIndex === chapterIndex), [generation.jobs, book.id, chapterIndex]);
   const visibleJob = currentJob !== void 0 && !generation.dismissed.has(currentJob.id) ? currentJob : null;
@@ -6154,6 +6033,11 @@ function Reader({
     setScrollPage(null);
     scrollRef.current?.scrollTo({ top: 0 });
   }, [chapters.length]);
+  const goToCard = (next) => {
+    if (next < 0 || next >= cardCount || next === activeCardIndex) return;
+    setCardIndex(next);
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
   const showOriginal = (0, import_react9.useCallback)((page) => {
     setMode("original");
     setScrollPage(page);
@@ -6229,18 +6113,17 @@ function Reader({
     onOpenTasks
   };
   const onKeyDown = (event) => {
-    if (mode !== "cards" || currentChapter === void 0) return;
+    if (!navigateCards) return;
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (isTypingTarget(event.target)) return;
-    const count = currentChapter.cards.length;
-    if (count === 0) return;
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      setCardIndex((current) => Math.max(0, current - 1));
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      setCardIndex((current) => Math.min(count - 1, current + 1));
+    if (hasOwnArrowKeys(event.target)) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = activeCardIndex + (event.key === "ArrowLeft" ? -1 : 1);
+    if (next < 0 || next >= cardCount) return;
+    if (event.target instanceof Element && event.target.closest(".p2c-paper-card") !== null) {
+      scrollRef.current?.focus({ preventScroll: true });
     }
+    goToCard(next);
   };
   const lowConfidence = book.detection.confidence === "low";
   const warnings = book.detection.warnings ?? [];
@@ -6310,45 +6193,6 @@ function Reader({
           /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { className: "p2c-error-detail", children: "\u89E3\u6790\u7ED3\u679C\u4E3A\u7A7A\uFF0C\u53EF\u4EE5\u5148\u8FD4\u56DE\u4E66\u67B6\uFF0C\u5220\u9664\u540E\u91CD\u65B0\u5BFC\u5165\u3002" }),
           /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "p2c-btn p2c-btn-primary", onClick: onBack, children: "\u8FD4\u56DE\u4E66\u67B6" })
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-chapterbar", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-              "button",
-              {
-                type: "button",
-                className: "p2c-icon-btn",
-                onClick: () => goToChapter(chapterIndex - 1),
-                disabled: chapterIndex <= 0,
-                "aria-label": "\u4E0A\u4E00\u7AE0",
-                title: "\u4E0A\u4E00\u7AE0",
-                children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ChevronLeftIcon, { size: 15 })
-              }
-            ),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-select-wrap", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                "select",
-                {
-                  className: "p2c-chapter-select",
-                  value: chapterIndex,
-                  onChange: (event) => goToChapter(Number(event.currentTarget.value)),
-                  "aria-label": "\u9009\u62E9\u7AE0\u8282",
-                  children: chapters.map((chapter, index) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: index, children: chapterLabel(chapter, chapters.length) }, `${chapter.index}-${chapter.title}`))
-                }
-              ),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ChevronDownIcon, { size: 13 })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-              "button",
-              {
-                type: "button",
-                className: "p2c-icon-btn",
-                onClick: () => goToChapter(chapterIndex + 1),
-                disabled: chapterIndex >= chapters.length - 1,
-                "aria-label": "\u4E0B\u4E00\u7AE0",
-                title: "\u4E0B\u4E00\u7AE0",
-                children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ChevronRightIcon, { size: 15 })
-              }
-            )
-          ] }),
           runningCount > 0 && visibleJob?.status !== "running" && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "p2c-reader-taskline", onClick: onOpenTasks, children: [
             /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-spinner", "aria-hidden": "true" }),
             /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "p2c-reader-taskline-text", children: [
@@ -6377,30 +6221,95 @@ function Reader({
               }
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: `p2c-reader-scroll p2c-scroll${mode === "original" ? " is-original" : ""}`, ref: scrollRef, children: mode === "cards" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-            CardsPane,
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-reader-announcement", role: "status", children: navigateCards ? `\u7B2C ${activeCardIndex + 1} \u5F20\uFF0C\u5171 ${cardCount} \u5F20` : "" }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            "div",
             {
-              chapter: currentChapter,
-              chapterPosition: chapterIndex,
-              bookId: book.id,
-              api,
-              ...sessionId === void 0 ? {} : { sessionId },
-              cardIndex,
-              onCardIndex: setCardIndex,
-              onShowOriginal: showOriginal,
-              generation: generationControls
+              className: `p2c-reader-scroll p2c-scroll${mode === "original" ? " is-original" : ""}`,
+              ref: scrollRef,
+              tabIndex: -1,
+              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-reader-flow", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "p2c-reader-content", children: mode === "cards" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                  CardsPane,
+                  {
+                    chapter: currentChapter,
+                    chapterPosition: chapterIndex,
+                    bookId: book.id,
+                    api,
+                    ...sessionId === void 0 ? {} : { sessionId },
+                    cardIndex: activeCardIndex,
+                    onShowOriginal: showOriginal,
+                    generation: generationControls
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                  OriginalPane,
+                  {
+                    chapter: currentChapter,
+                    language: book.language,
+                    scrollPage,
+                    scrollRef,
+                    onScrolled,
+                    onBackToCards: showCards
+                  }
+                ) }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("nav", { className: "p2c-chapterbar", "aria-label": "\u9605\u8BFB\u5BFC\u822A", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+                    "button",
+                    {
+                      type: "button",
+                      className: navigateCards ? "p2c-icon-btn p2c-card-step" : "p2c-icon-btn",
+                      onClick: () => navigateCards ? goToCard(activeCardIndex - 1) : goToChapter(chapterIndex - 1),
+                      disabled: navigateCards ? activeCardIndex === 0 : chapterIndex <= 0,
+                      "aria-label": navigateCards ? "\u4E0A\u4E00\u5F20\u5361\u7247" : "\u4E0A\u4E00\u7AE0",
+                      title: navigateCards ? "\u4E0A\u4E00\u5F20\u5361\u7247" : "\u4E0A\u4E00\u7AE0",
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ChevronLeftIcon, { size: 15 }),
+                        navigateCards && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u4E0A\u4E00\u5F20" })
+                      ]
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-select-wrap", title: currentChapter.title, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "p2c-chapter-caption", "aria-hidden": "true", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "p2c-chapter-name", children: currentChapter.title }),
+                      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "p2c-chapter-position", children: [
+                        "\u7B2C ",
+                        currentChapter.index,
+                        "/",
+                        chapters.length,
+                        " \u7AE0"
+                      ] })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                      "select",
+                      {
+                        className: "p2c-chapter-select",
+                        value: chapterIndex,
+                        onChange: (event) => goToChapter(Number(event.currentTarget.value)),
+                        "aria-label": "\u9009\u62E9\u7AE0\u8282",
+                        children: chapters.map((chapter, index) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: index, children: chapterLabel(chapter, chapters.length) }, `${chapter.index}-${chapter.title}`))
+                      }
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ChevronDownIcon, { size: 13 })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+                    "button",
+                    {
+                      type: "button",
+                      className: navigateCards ? "p2c-icon-btn p2c-card-step" : "p2c-icon-btn",
+                      onClick: () => navigateCards ? goToCard(activeCardIndex + 1) : goToChapter(chapterIndex + 1),
+                      disabled: navigateCards ? activeCardIndex >= cardCount - 1 : chapterIndex >= chapters.length - 1,
+                      "aria-label": navigateCards ? "\u4E0B\u4E00\u5F20\u5361\u7247" : "\u4E0B\u4E00\u7AE0",
+                      title: navigateCards ? "\u4E0B\u4E00\u5F20\u5361\u7247" : "\u4E0B\u4E00\u7AE0",
+                      children: [
+                        navigateCards && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u4E0B\u4E00\u5F20" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ChevronRightIcon, { size: 15 })
+                      ]
+                    }
+                  )
+                ] })
+              ] })
             }
-          ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-            OriginalPane,
-            {
-              chapter: currentChapter,
-              language: book.language,
-              scrollPage,
-              scrollRef,
-              onScrolled,
-              onBackToCards: showCards
-            }
-          ) })
+          )
         ] })
       ]
     }
