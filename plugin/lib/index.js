@@ -4404,7 +4404,7 @@ function createFetchRoutes(deps) {
 }
 
 // package.json
-var version = "0.5.0";
+var version = "0.6.0";
 
 // src/index.ts
 var inject = ["connection"];

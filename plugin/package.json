@@ -1,6 +1,6 @@
 {
   "name": "@apenga/dsh-side-reader",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "PDF bookshelf and study-card reader for the DeepSeek Harness right sidebar",
   "repository": {
